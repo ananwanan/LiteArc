@@ -591,6 +591,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Forward (Alt+Right)'**
   String get forward;
+
+  /// No description provided for @menuFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get menuFile;
+
+  /// No description provided for @menuCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get menuCommands;
+
+  /// No description provided for @menuTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get menuTools;
+
+  /// No description provided for @menuFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get menuFavorites;
+
+  /// No description provided for @menuHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get menuHelp;
+
+  /// No description provided for @notImplemented.
+  ///
+  /// In en, this message translates to:
+  /// **'Not implemented'**
+  String get notImplemented;
+
+  /// No description provided for @noRecentArchives.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent archives'**
+  String get noRecentArchives;
+
+  /// No description provided for @testArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get testArchive;
+
+  /// No description provided for @viewFile.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get viewFile;
+
+  /// No description provided for @deleteEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteEntries;
+
+  /// No description provided for @findFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get findFiles;
+
+  /// No description provided for @wizard.
+  ///
+  /// In en, this message translates to:
+  /// **'Wizard'**
+  String get wizard;
+
+  /// No description provided for @information.
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get information;
+
+  /// No description provided for @repairArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Repair'**
+  String get repairArchive;
+
+  /// No description provided for @convertArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert archive'**
+  String get convertArchive;
+
+  /// No description provided for @renameEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get renameEntry;
+
+  /// No description provided for @addFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get addFavorite;
+
+  /// No description provided for @organizeFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize favorites'**
+  String get organizeFavorites;
+
+  /// No description provided for @fileAssociations.
+  ///
+  /// In en, this message translates to:
+  /// **'File associations'**
+  String get fileAssociations;
+
+  /// No description provided for @helpContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Help contents'**
+  String get helpContents;
+
+  /// No description provided for @dragOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag out'**
+  String get dragOut;
+
+  /// No description provided for @ready.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get ready;
 }
 
 class _AppLocalizationsDelegate

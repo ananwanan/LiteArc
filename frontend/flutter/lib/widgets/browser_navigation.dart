@@ -14,55 +14,82 @@ class BrowserNavigation extends StatelessWidget {
   final BrowserController controller;
   final TextEditingController search;
   final FocusNode searchFocus;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final c = controller;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    final colors = Theme.of(context).colorScheme;
+    final location = c.isHome
+        ? l.home
+        : '${c.archiveLabel}${c.folder.isEmpty ? '' : ' / ${c.folder}'}';
+    Widget navigation(String tooltip, IconData icon, VoidCallback? action) =>
+        IconButton(
+          tooltip: tooltip,
+          onPressed: action,
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          padding: const EdgeInsets.all(5),
+          icon: Icon(icon, size: 18),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
       child: Row(
         children: [
-          IconButton(
-            tooltip: l.back,
-            onPressed: c.canBack ? c.back : null,
-            icon: const Icon(Icons.arrow_back, size: 19),
+          navigation(l.back, Icons.arrow_back, c.canBack ? c.back : null),
+          navigation(
+            l.forward,
+            Icons.arrow_forward,
+            c.canForward ? c.forward : null,
           ),
-          IconButton(
-            tooltip: l.forward,
-            onPressed: c.canForward ? c.forward : null,
-            icon: const Icon(Icons.arrow_forward, size: 19),
+          navigation(
+            l.up,
+            Icons.arrow_upward,
+            c.busy || c.folder.isEmpty ? null : c.up,
           ),
-          IconButton(
-            tooltip: l.archiveRoot,
-            onPressed: c.busy || c.folder.isEmpty ? null : () => c.navigate(''),
-            icon: const AppIcon('home'),
+          navigation(
+            l.archiveRoot,
+            Icons.home_outlined,
+            c.isHome || c.busy || c.folder.isEmpty
+                ? null
+                : () => c.navigate(''),
           ),
-          IconButton(
-            tooltip: l.up,
-            onPressed: c.busy || c.folder.isEmpty ? null : c.up,
-            icon: const Icon(Icons.arrow_upward, size: 19),
-          ),
+          const SizedBox(width: 4),
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+            child: Tooltip(
+              message: location,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: colors.outlineVariant),
                 ),
-              ),
-              child: Text(
-                '${c.archiveLabel}${c.folder.isEmpty ? '' : ' / ${c.folder}'}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    AppIcon(c.isHome ? 'home' : 'archive', size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 16),
+          if (!c.isHome)
+            navigation(l.closeArchive, Icons.close, c.closeArchive),
+          const SizedBox(width: 6),
           SizedBox(
-            width: MediaQuery.sizeOf(context).width < 900 ? 160 : 240,
+            width: MediaQuery.sizeOf(context).width < 900 ? 150 : 230,
             child: TextField(
+              enabled: !c.isHome,
               controller: search,
               focusNode: searchFocus,
               key: const Key('archive-search'),
@@ -70,11 +97,15 @@ class BrowserNavigation extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 hintText: l.search,
-                prefixIcon: const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: AppIcon('search', size: 16),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
                 ),
-                border: const OutlineInputBorder(),
+                prefixIconConstraints: const BoxConstraints(minWidth: 32),
+                prefixIcon: const Icon(Icons.search, size: 17),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
             ),
           ),

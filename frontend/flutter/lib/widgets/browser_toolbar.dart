@@ -1,189 +1,194 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/browser_controller.dart';
-import '../l10n/app_localizations.dart';
 import '../controllers/desktop_controller.dart';
-import 'app_icon.dart';
+import '../l10n/app_localizations.dart';
 import 'build_details.dart';
-import 'task_center.dart';
+import 'desktop_command_strip.dart';
 import 'desktop_transfer.dart';
 
-class BrowserHeader extends StatelessWidget {
-  const BrowserHeader({
-    super.key,
-    required this.controller,
-    required this.hasExports,
-    required this.open,
-    required this.retainedExports,
-    required this.onLocale,
-    required this.onTheme,
-  });
-  final BrowserController controller;
-  final bool hasExports;
-  final VoidCallback open;
-  final VoidCallback retainedExports;
-  final ValueChanged<Locale?> onLocale;
-  final ValueChanged<ThemeMode> onTheme;
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final c = controller;
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      color: colors.surfaceContainerLow,
-      child: Row(
-        children: [
-          Image.asset(
-            'assets/branding/ananarchiver.png',
-            width: 28,
-            height: 28,
-          ),
-          const SizedBox(width: 10),
-          Text(l.appTitle, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(width: 20),
-          FilledButton.tonalIcon(
-            onPressed: open,
-            icon: const AppIcon('open'),
-            label: Text(l.openArchive),
-          ),
-          if (!c.isHome)
-            IconButton(
-              tooltip: l.closeArchive,
-              onPressed: c.closeArchive,
-              icon: const AppIcon('close'),
-            ),
-          const Spacer(),
-          IconButton(
-            tooltip: l.taskCenter,
-            onPressed: () => showTaskCenter(context, c),
-            icon: const Icon(Icons.list_alt, size: 21),
-          ),
-          if (hasExports)
-            IconButton(
-              tooltip: l.exportFiles,
-              onPressed: retainedExports,
-              icon: const Icon(Icons.folder_copy_outlined, size: 21),
-            ),
-          IconButton(
-            tooltip: l.components,
-            onPressed: () => showBuildDetails(context),
-            icon: const Icon(Icons.info_outline, size: 21),
-          ),
-          MenuAnchor(
-            builder: (context, menu, child) => TextButton.icon(
-              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-              icon: const Icon(Icons.settings_outlined, size: 20),
-              label: Text(l.settings),
-            ),
-            menuChildren: [
-              SubmenuButton(
-                leadingIcon: const Icon(Icons.language, size: 18),
-                menuChildren: [
-                  MenuItemButton(
-                    onPressed: () => onLocale(null),
-                    child: Text(l.system),
-                  ),
-                  MenuItemButton(
-                    onPressed: () => onLocale(const Locale('zh', 'CN')),
-                    child: const Text('简体中文'),
-                  ),
-                  MenuItemButton(
-                    onPressed: () => onLocale(const Locale('en')),
-                    child: const Text('English'),
-                  ),
-                ],
-                child: Text(l.language),
-              ),
-              SubmenuButton(
-                leadingIcon: const Icon(Icons.palette_outlined, size: 18),
-                menuChildren: [
-                  MenuItemButton(
-                    onPressed: () => onTheme(ThemeMode.system),
-                    child: Text(l.system),
-                  ),
-                  MenuItemButton(
-                    onPressed: () => onTheme(ThemeMode.light),
-                    child: Text(l.light),
-                  ),
-                  MenuItemButton(
-                    onPressed: () => onTheme(ThemeMode.dark),
-                    child: Text(l.dark),
-                  ),
-                ],
-                child: Text(l.theme),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// Familiar desktop commands, with independent LiteArc artwork and styling.
 class BrowserOperationBar extends StatelessWidget {
   const BrowserOperationBar({
     super.key,
     required this.controller,
     required this.export,
+    required this.open,
     required this.create,
     required this.extract,
+    required this.openSelected,
+    required this.find,
   });
   final BrowserController controller;
   final ExportController? export;
-  final VoidCallback create;
+  final VoidCallback open, create, openSelected, find;
   final ValueChanged<bool> extract;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final c = controller;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Wrap(
-        spacing: 8,
-        children: [
-          TextButton.icon(
-            onPressed: c.operations.busy || c.operations.waitingForPassword
-                ? null
-                : create,
-            icon: const Icon(Icons.archive_outlined, size: 20),
-            label: Text(l.createArchive),
+    final available = !c.operations.busy && !c.operations.waitingForPassword;
+    final archiveReady = available && c.archive != 0 && !c.busy;
+    final colors = Theme.of(context).colorScheme;
+    Widget command(
+      String label,
+      IconData icon,
+      Color color,
+      VoidCallback? action, {
+      String? tooltip,
+    }) => _ToolbarCommand(
+      label: label,
+      icon: icon,
+      color: color,
+      onPressed: action,
+      tooltip: tooltip ?? label,
+    );
+    Widget divider() => Container(
+      width: 1,
+      height: 46,
+      margin: const EdgeInsets.symmetric(horizontal: 7),
+      color: colors.outlineVariant,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: DesktopCommandStrip(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          child: Row(
+            children: [
+              command(
+                l.openArchive,
+                Icons.folder_open_outlined,
+                const Color(0xffce9638),
+                open,
+              ),
+              command(
+                l.createArchive,
+                Icons.archive_outlined,
+                const Color(0xff5b9bd5),
+                available ? create : null,
+              ),
+              command(
+                l.extractAll,
+                Icons.drive_folder_upload_outlined,
+                const Color(0xff57a795),
+                archiveReady ? () => extract(true) : null,
+              ),
+              divider(),
+              command(
+                l.testArchive,
+                Icons.fact_check_outlined,
+                const Color(0xff72a477),
+                null,
+                tooltip: '${l.testArchive} · ${l.notImplemented}',
+              ),
+              command(
+                l.viewFile,
+                Icons.description_outlined,
+                const Color(0xff7f9ab7),
+                archiveReady && c.selection.count == 1 && c.canExtractSelected
+                    ? openSelected
+                    : null,
+              ),
+              command(
+                l.deleteEntries,
+                Icons.delete_outline,
+                const Color(0xffbf7774),
+                null,
+                tooltip: '${l.deleteEntries} · ${l.notImplemented}',
+              ),
+              divider(),
+              command(
+                l.findFiles,
+                Icons.search,
+                const Color(0xff5b9bd5),
+                c.isHome ? null : find,
+              ),
+              command(
+                l.wizard,
+                Icons.auto_fix_high_outlined,
+                const Color(0xffa58ac3),
+                null,
+                tooltip: '${l.wizard} · ${l.notImplemented}',
+              ),
+              command(
+                l.information,
+                Icons.info_outline,
+                const Color(0xff5b9bd5),
+                () => showBuildDetails(context),
+              ),
+              command(
+                l.repairArchive,
+                Icons.build_outlined,
+                const Color(0xff6da78b),
+                null,
+                tooltip: '${l.repairArchive} · ${l.notImplemented}',
+              ),
+              if (export case final e?) ...[
+                divider(),
+                command(
+                  l.dragOut,
+                  Icons.ios_share_outlined,
+                  const Color(0xff5b9bd5),
+                  c.canExtractSelected && available && !e.preparing
+                      ? e.prepare
+                      : null,
+                  tooltip: l.prepareDrag,
+                ),
+                if (e.paths.isNotEmpty) ExportDragHandle(e),
+              ],
+            ],
           ),
-          TextButton.icon(
-            onPressed:
-                c.archive == 0 ||
-                    c.busy ||
-                    c.operations.busy ||
-                    c.operations.waitingForPassword
-                ? null
-                : () => extract(true),
-            icon: const Icon(Icons.unarchive_outlined, size: 20),
-            label: Text(l.extractAll),
-          ),
-          TextButton(
-            onPressed:
-                !c.canExtractSelected ||
-                    c.operations.busy ||
-                    c.operations.waitingForPassword
-                ? null
-                : () => extract(false),
-            child: Text(l.extractSelected),
-          ),
-          if (export case final e?) ...[
-            TextButton.icon(
-              onPressed:
-                  c.canExtractSelected && !c.operations.busy && !e.preparing
-                  ? e.prepare
-                  : null,
-              icon: const Icon(Icons.drive_folder_upload_outlined, size: 20),
-              label: Text(l.prepareDrag),
-            ),
-            if (e.paths.isNotEmpty) ExportDragHandle(e),
-          ],
-        ],
+        ),
       ),
     );
   }
+}
+
+class _ToolbarCommand extends StatelessWidget {
+  const _ToolbarCommand({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+    required this.tooltip,
+  });
+  final String label, tooltip;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        minimumSize: const Size(64, 64),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 30,
+            color: onPressed == null
+                ? Theme.of(context).colorScheme.onSurface
+                      .withValues(alpha: 0.28)
+                : color,
+          ),
+          const SizedBox(height: 5),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    ),
+  );
 }

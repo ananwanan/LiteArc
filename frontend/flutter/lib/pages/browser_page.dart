@@ -18,6 +18,7 @@ import '../controllers/entry_open_controller.dart';
 import '../platform/settings_store.dart';
 import '../widgets/desktop_transfer.dart';
 import '../widgets/browser_toolbar.dart';
+import '../widgets/browser_menu.dart';
 import '../widgets/browser_navigation.dart';
 import '../widgets/browser_status_bar.dart';
 import '../widgets/browser_home.dart';
@@ -49,6 +50,15 @@ class _BrowserPageViewState extends State<BrowserPageView> {
   ExportController? export;
   late final EntryOpenController entryOpen;
   bool dropping = false;
+  bool showFolders = true;
+
+  void openSelected() {
+    final selection = widget.controller.selection;
+    if (selection.count == 1) {
+      unawaited(entryOpen.open(selection.ranges.single.$1));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -232,9 +242,17 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                 body: SafeArea(
                   child: Column(
                     children: [
-                      BrowserHeader(
+                      BrowserMenu(
                         controller: c,
                         hasExports: export != null,
+                        settings: widget.settings,
+                        showFolders: showFolders,
+                        toggleFolders: () =>
+                            setState(() => showFolders = !showFolders),
+                        create: create,
+                        extract: extract,
+                        openSelected: openSelected,
+                        find: searchFocus.requestFocus,
                         open: open,
                         retainedExports: retainedExports,
                         onLocale: widget.onLocale,
@@ -243,15 +261,17 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                       BrowserOperationBar(
                         controller: c,
                         export: export,
+                        open: open,
+                        openSelected: openSelected,
+                        find: searchFocus.requestFocus,
                         create: create,
                         extract: extract,
                       ),
-                      if (!c.isHome)
-                        BrowserNavigation(
-                          controller: c,
-                          search: search,
-                          searchFocus: searchFocus,
-                        ),
+                      BrowserNavigation(
+                        controller: c,
+                        search: search,
+                        searchFocus: searchFocus,
+                      ),
                       if (c.error case final failure?)
                         BrowserErrorBanner(failure: failure),
                       if (c.busy) const LinearProgressIndicator(minHeight: 2),
@@ -266,11 +286,19 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                               )
                             : Row(
                                 children: [
-                                  SizedBox(width: 220, child: FolderTree(c)),
-                                  VerticalDivider(
-                                    width: 1,
-                                    color: colors.outlineVariant,
-                                  ),
+                                  if (showFolders)
+                                    SizedBox(
+                                      width:
+                                          MediaQuery.sizeOf(context).width < 900
+                                          ? 176
+                                          : 208,
+                                      child: FolderTree(c),
+                                    ),
+                                  if (showFolders)
+                                    VerticalDivider(
+                                      width: 1,
+                                      color: colors.outlineVariant,
+                                    ),
                                   Expanded(
                                     child: ArchiveList(
                                       c,
@@ -293,7 +321,12 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                           ),
                         ),
                       ),
-                      BrowserStatusBar(controller: c),
+                      BrowserStatusBar(
+                        controller: c,
+                        retainedExports: export == null
+                            ? null
+                            : retainedExports,
+                      ),
                     ],
                   ),
                 ),

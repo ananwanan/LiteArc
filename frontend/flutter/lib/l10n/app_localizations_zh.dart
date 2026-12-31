@@ -336,6 +336,72 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get forward => '前进 (Alt+→)';
+
+  @override
+  String get menuFile => '文件';
+
+  @override
+  String get menuCommands => '命令';
+
+  @override
+  String get menuTools => '工具';
+
+  @override
+  String get menuFavorites => '收藏夹';
+
+  @override
+  String get menuHelp => '帮助';
+
+  @override
+  String get notImplemented => '尚未实现';
+
+  @override
+  String get noRecentArchives => '暂无最近记录';
+
+  @override
+  String get testArchive => '测试';
+
+  @override
+  String get viewFile => '查看';
+
+  @override
+  String get deleteEntries => '删除';
+
+  @override
+  String get findFiles => '查找';
+
+  @override
+  String get wizard => '向导';
+
+  @override
+  String get information => '信息';
+
+  @override
+  String get repairArchive => '修复';
+
+  @override
+  String get convertArchive => '转换压缩包';
+
+  @override
+  String get renameEntry => '重命名';
+
+  @override
+  String get addFavorite => '添加到收藏夹';
+
+  @override
+  String get organizeFavorites => '整理收藏夹';
+
+  @override
+  String get fileAssociations => '文件关联';
+
+  @override
+  String get helpContents => '帮助主题';
+
+  @override
+  String get dragOut => '拖出';
+
+  @override
+  String get ready => '就绪';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -665,4 +731,70 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get forward => '前进 (Alt+→)';
+
+  @override
+  String get menuFile => '文件';
+
+  @override
+  String get menuCommands => '命令';
+
+  @override
+  String get menuTools => '工具';
+
+  @override
+  String get menuFavorites => '收藏夹';
+
+  @override
+  String get menuHelp => '帮助';
+
+  @override
+  String get notImplemented => '尚未实现';
+
+  @override
+  String get noRecentArchives => '暂无最近记录';
+
+  @override
+  String get testArchive => '测试';
+
+  @override
+  String get viewFile => '查看';
+
+  @override
+  String get deleteEntries => '删除';
+
+  @override
+  String get findFiles => '查找';
+
+  @override
+  String get wizard => '向导';
+
+  @override
+  String get information => '信息';
+
+  @override
+  String get repairArchive => '修复';
+
+  @override
+  String get convertArchive => '转换压缩包';
+
+  @override
+  String get renameEntry => '重命名';
+
+  @override
+  String get addFavorite => '添加到收藏夹';
+
+  @override
+  String get organizeFavorites => '整理收藏夹';
+
+  @override
+  String get fileAssociations => '文件关联';
+
+  @override
+  String get helpContents => '帮助主题';
+
+  @override
+  String get dragOut => '拖出';
+
+  @override
+  String get ready => '就绪';
 }

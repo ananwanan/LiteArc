@@ -340,4 +340,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forward => 'Forward (Alt+Right)';
+
+  @override
+  String get menuFile => 'File';
+
+  @override
+  String get menuCommands => 'Commands';
+
+  @override
+  String get menuTools => 'Tools';
+
+  @override
+  String get menuFavorites => 'Favorites';
+
+  @override
+  String get menuHelp => 'Help';
+
+  @override
+  String get notImplemented => 'Not implemented';
+
+  @override
+  String get noRecentArchives => 'No recent archives';
+
+  @override
+  String get testArchive => 'Test';
+
+  @override
+  String get viewFile => 'View';
+
+  @override
+  String get deleteEntries => 'Delete';
+
+  @override
+  String get findFiles => 'Find';
+
+  @override
+  String get wizard => 'Wizard';
+
+  @override
+  String get information => 'Information';
+
+  @override
+  String get repairArchive => 'Repair';
+
+  @override
+  String get convertArchive => 'Convert archive';
+
+  @override
+  String get renameEntry => 'Rename';
+
+  @override
+  String get addFavorite => 'Add to favorites';
+
+  @override
+  String get organizeFavorites => 'Organize favorites';
+
+  @override
+  String get fileAssociations => 'File associations';
+
+  @override
+  String get helpContents => 'Help contents';
+
+  @override
+  String get dragOut => 'Drag out';
+
+  @override
+  String get ready => 'Ready';
 }

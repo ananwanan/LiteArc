@@ -208,16 +208,45 @@ class _LiteArcAppState extends State<LiteArcApp> {
       },
     ),
   );
-  ThemeData _theme(Brightness brightness) => ThemeData(
-    brightness: brightness,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xff2467b2),
+  ThemeData _theme(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final colors =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xff397db5),
+          brightness: brightness,
+        ).copyWith(
+          surface: Color(dark ? 0xff202225 : 0xffffffff),
+          surfaceContainerLowest: Color(dark ? 0xff1c1e21 : 0xffffffff),
+          surfaceContainerLow: Color(dark ? 0xff282b2f : 0xfff3f5f7),
+          outlineVariant: Color(dark ? 0xff40444a : 0xffd9dee4),
+          secondaryContainer: Color(dark ? 0xff304d67 : 0xffdcecf9),
+        );
+    return ThemeData(
       brightness: brightness,
-    ),
-    useMaterial3: true,
-    visualDensity: VisualDensity.compact,
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
-    ),
-  );
+      colorScheme: colors,
+      scaffoldBackgroundColor: colors.surface,
+      useMaterial3: true,
+      visualDensity: VisualDensity.compact,
+      textTheme: const TextTheme(
+        bodyMedium: TextStyle(fontSize: 13),
+        bodySmall: TextStyle(fontSize: 12),
+        labelLarge: TextStyle(fontSize: 13),
+      ),
+      menuButtonTheme: MenuButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 10),
+          ),
+          textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 13)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+          ),
+        ),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
 }

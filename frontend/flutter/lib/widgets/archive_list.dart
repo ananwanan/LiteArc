@@ -22,7 +22,7 @@ class _ArchiveListState extends State<ArchiveList> {
   final scroll = ScrollController();
   final listFocus = FocusNode();
   int generation = -1, focusRow = 0;
-  double rowHeight = 34.0;
+  double rowHeight = 28.0;
   @override
   void initState() {
     super.initState();
@@ -52,7 +52,7 @@ class _ArchiveListState extends State<ArchiveList> {
   @override
   Widget build(BuildContext context) {
     rowHeight =
-        34 * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
+        28 * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
     final c = widget.controller;
     final l = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
@@ -63,14 +63,17 @@ class _ArchiveListState extends State<ArchiveList> {
         return Column(
           children: [
             SizedBox(
-              height: 38,
-              child: Row(
-                children: [
-                  Expanded(flex: 5, child: _header(l.name, 0)),
-                  Expanded(flex: 2, child: _header(l.size, 1)),
-                  if (!compact) Expanded(flex: 2, child: _header(l.type, 2)),
-                  Expanded(flex: 3, child: _header(l.modified, 3)),
-                ],
+              height: rowHeight + 2,
+              child: ColoredBox(
+                color: colors.surfaceContainerLow,
+                child: Row(
+                  children: [
+                    Expanded(flex: 5, child: _header(l.name, 0)),
+                    Expanded(flex: 2, child: _header(l.size, 1)),
+                    if (!compact) Expanded(flex: 2, child: _header(l.type, 2)),
+                    Expanded(flex: 3, child: _header(l.modified, 3)),
+                  ],
+                ),
               ),
             ),
             Divider(height: 1, color: colors.outlineVariant),
@@ -195,8 +198,6 @@ class _ArchiveListState extends State<ArchiveList> {
                                   child: Ink(
                                     color: selected
                                         ? colors.secondaryContainer
-                                        : index.isOdd
-                                        ? colors.surfaceContainerLowest
                                         : colors.surface,
                                     child: InkWell(
                                       key: ValueKey(
@@ -212,7 +213,7 @@ class _ArchiveListState extends State<ArchiveList> {
                                             child: Padding(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                    horizontal: 12,
+                                                    horizontal: 8,
                                                   ),
                                               child: Row(
                                                 children: [
@@ -222,7 +223,7 @@ class _ArchiveListState extends State<ArchiveList> {
                                                         : 'file',
                                                     size: 18,
                                                   ),
-                                                  const SizedBox(width: 9),
+                                                  const SizedBox(width: 7),
                                                   Expanded(
                                                     child: Text(
                                                       row.name,
@@ -286,15 +287,27 @@ class _ArchiveListState extends State<ArchiveList> {
 
   Widget _header(String label, int column) {
     final c = widget.controller;
-    return TextButton(
-      style: TextButton.styleFrom(
-        alignment: column == 1 ? Alignment.centerRight : Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          right: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
       ),
-      onPressed: () => c.setSort(column),
-      child: Text(
-        '$label${c.sort == column ? (c.descending ? ' ↓' : ' ↑') : ''}',
-        maxLines: 1,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          shape: const RoundedRectangleBorder(),
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          alignment: column == 1 ? Alignment.centerRight : Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+        onPressed: () => c.setSort(column),
+        child: Text(
+          '$label${c.sort == column ? (c.descending ? ' ↓' : ' ↑') : ''}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }

@@ -316,3 +316,9 @@ is not a new latest-backend resolution. F5 acceptance is recorded separately.
   因此大源归档可能被预算拒绝，不能声称任意深度或大小的嵌套打开已验收。
 
 验证与平台范围见 [本轮验证记录](../validation/2026-12-31-desktop-file-opening.md)。
+
+## 紧凑桌面布局
+
+菜单、图标工具栏、路径栏、明细列表和状态栏采用紧凑桌面布局。未接入功能在菜单中
+置灰并标注“尚未实现”。目录树可由“设置 → 文件夹”切换；菜单和工具栏在大字体、
+窄窗口下可横向滚动。功能范围与验证见[桌面布局记录](../validation/desktop-command-layout.md)。
