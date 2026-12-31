@@ -25,6 +25,7 @@ C ABI 可独立于 GUI 构建；Flutter 归档浏览与解压/创建已验证 Wi
 - [Flutter F3–F5：构建、有界浏览、归档操作与桌面集成](development/flutter.md)
 - [Windows F5 实机验收：Explorer、取消及退出后 OLE 读取](development/windows-desktop-acceptance.md)
 - [C ABI v1：接口、所有权、线程、限制与独立构建](development/c-api.md)
+- [内部实现职责与源码定位](development/source-layout.md)
 - [F2 公共 metadata 浏览：Unicode、代次、预算与原生选择](development/metadata-browsing.md)
 - [Qt 基线开发、操作与构建说明](development/qt-baseline.md)
 - [Windows 基线打包与 Flutter 发布待办](../packaging/windows/README.md)
@@ -71,3 +72,4 @@ C ABI 可独立于 GUI 构建；Flutter 归档浏览与解压/创建已验证 Wi
 - [Flutter Alpha 发布准备](development/flutter-release.md)
 - [F6 性能验收记录](validation/2026-12-03-f6-performance.md)
 - [F6 安全验收记录](validation/2026-12-03-f6-security.md)
+- [2026-12-31 大文件职责拆分与 Windows 回归](validation/2026-12-31-source-split.md)

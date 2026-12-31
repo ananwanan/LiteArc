@@ -76,7 +76,14 @@ ananarchiver_project_options(ananarchiver_core)
 
 add_library(ananarchiver_libarchive STATIC
     src/backend/libarchive/libarchive_reader.cpp
-    src/backend/libarchive/libarchive_writer.cpp)
+    src/backend/libarchive/libarchive_writer.cpp
+    src/backend/libarchive/read_session.cpp
+    src/backend/libarchive/entry_metadata.cpp
+    src/backend/libarchive/extraction.cpp
+    src/backend/libarchive/extraction_plan.cpp
+    src/backend/libarchive/write_capabilities.cpp
+    src/backend/libarchive/compression_scan.cpp
+    src/backend/libarchive/write_stream.cpp)
 add_dependencies(ananarchiver_libarchive ananarchiver_verify_dependencies)
 if(WIN32)
     target_sources(ananarchiver_libarchive PRIVATE
@@ -116,6 +123,11 @@ if(ANANARCHIVER_BUILD_C_API)
         PROPERTIES POSITION_INDEPENDENT_CODE ON)
     add_library(ananarchiver_c_api SHARED
         src/c_api/ananarchiver.cpp
+        src/c_api/api_support.cpp
+        src/c_api/archive_api.cpp
+        src/c_api/task_api.cpp
+        src/c_api/browser_api.cpp
+        src/c_api/export_api.cpp
         src/c_api/engine.cpp
         src/c_api/results.cpp)
     target_link_libraries(ananarchiver_c_api PRIVATE ananarchiver_application)
