@@ -219,7 +219,7 @@ Result<TaskId> TaskManager::start(TaskType type, TaskWork work) {
                 state->snapshot.state = TaskState::Failed;
                 state->snapshot.error = std::move(result.error());
                 state->batches.clear();
-            } else if (result && type == TaskType::CompressArchive) {
+            } else if (result && (type == TaskType::CompressArchive || type == TaskType::DeleteEntries)) {
                 // A successful writer has atomically committed output. A stop
                 // racing that commit cannot undo it or claim cancellation.
                 state->snapshot.state = TaskState::Succeeded;

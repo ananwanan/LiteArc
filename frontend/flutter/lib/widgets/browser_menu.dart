@@ -20,6 +20,7 @@ class BrowserMenu extends StatelessWidget {
     required this.extract,
     required this.openSelected,
     required this.find,
+    required this.delete,
     required this.retainedExports,
     required this.onLocale,
     required this.onTheme,
@@ -37,6 +38,7 @@ class BrowserMenu extends StatelessWidget {
       retainedExports,
       toggleFolders;
   final ValueChanged<bool> extract;
+  final VoidCallback delete;
   final ValueChanged<Locale?> onLocale;
   final ValueChanged<ThemeMode> onTheme;
 
@@ -144,8 +146,11 @@ class BrowserMenu extends StatelessWidget {
                       ),
                       item(l.findFiles, c.isHome ? null : find),
                       const Divider(),
-                      planned(l.testArchive),
-                      planned(l.deleteEntries),
+                      item(l.testArchive, archiveReady ? c.testArchive : null),
+                      item(
+                        l.deleteEntries,
+                        c.canDeleteSelected ? delete : null,
+                      ),
                       planned(l.renameEntry),
                     ],
                     child: Text(l.menuCommands),

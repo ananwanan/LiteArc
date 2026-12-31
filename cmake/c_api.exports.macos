@@ -4,6 +4,8 @@ _aa_engine_shutdown
 _aa_engine_is_stopped
 _aa_engine_destroy
 _aa_archive_open
+_aa_archive_test
+_aa_browser_delete
 _aa_archive_extract
 _aa_archive_compress
 _aa_compression_capabilities

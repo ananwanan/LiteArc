@@ -208,6 +208,8 @@ class _Worker {
       if (const {
         'extractAll',
         'extractSelected',
+        'test',
+        'delete',
         'compress',
         'export',
       }.contains(op)) {

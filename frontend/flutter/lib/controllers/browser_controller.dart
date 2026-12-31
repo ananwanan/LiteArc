@@ -63,6 +63,7 @@ class BrowserController extends ChangeNotifier {
         p.isArchiveOperation ? operations.destination : null;
     _subscription = transport.progress.listen((p) {
       if (!_disposed && !isHome && !p.isArchiveOperation) {
+        if (p.operation == 'open') archiveCanDelete = p.canDelete;
         progress = p;
         notifyListeners();
       }
@@ -89,6 +90,7 @@ class BrowserController extends ChangeNotifier {
   String? path;
   String? archiveLabel;
   bool temporaryArchive = false;
+  bool archiveCanDelete = false;
   bool isLocal = false;
   final _back = <BrowserLocation>[];
   final _forward = <BrowserLocation>[];
@@ -200,6 +202,7 @@ class BrowserController extends ChangeNotifier {
     folder = initialFolder;
     search = '';
     archive = 0;
+    archiveCanDelete = false;
     entries = 0;
     indexBytes = 0;
     folderWindows.clear();
@@ -276,6 +279,7 @@ class BrowserController extends ChangeNotifier {
           : folder.isNotEmpty || !temporaryArchive || canBack);
 
   Future<void> refresh() async {
+    if (operations.busy && operations.operation == 'delete') return;
     if ((!isLocal && archive == 0) || _disposed) return;
     _resetView();
     final token = generation;
@@ -306,6 +310,7 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> navigate(String next) async {
+    if (operations.busy && operations.operation == 'delete') return;
     if (isLocal) {
       await openDirectory(next);
       return;
@@ -343,6 +348,7 @@ class BrowserController extends ChangeNotifier {
   }
 
   void setSearch(String value) {
+    if (operations.busy && operations.operation == 'delete') return;
     if (_disposed) return;
     if (search == value) return;
     search = value;
@@ -358,6 +364,9 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> setSort(int column) {
+    if (operations.busy && operations.operation == 'delete') {
+      return Future.value();
+    }
     if (sort == column) {
       descending = !descending;
     } else {
@@ -693,6 +702,49 @@ class BrowserController extends ChangeNotifier {
       error == null &&
       selection.count > 0 &&
       selectionHandle != 0;
+
+  bool get canDeleteSelected =>
+      canExtractSelected &&
+      archiveCanDelete &&
+      !temporaryArchive &&
+      !operations.busy &&
+      !operations.waitingForPassword;
+
+  Future<void> testArchive() async {
+    if (_disposed ||
+        isLocal ||
+        archive == 0 ||
+        busy ||
+        operations.busy ||
+        operations.waitingForPassword) {
+      return;
+    }
+    await operations.run('test', {'path': path});
+  }
+
+  Future<void> deleteSelected() async {
+    if (_disposed || !canDeleteSelected) return;
+    final source = path!;
+    final label = archiveLabel;
+    final opening = _openVersion;
+    busy = true;
+    notifyListeners();
+    await operations.run('delete', {
+      'archive': archive,
+      'query': query,
+      'selection': selectionHandle,
+    });
+    // Rebuild after success, cancellation or failure: native ordinals expire.
+    if (!_disposed && opening == _openVersion && path == source) {
+      busy = false;
+      _travelling = true;
+      try {
+        await open(source, label: label);
+      } finally {
+        _travelling = false;
+      }
+    }
+  }
 
   Future<void> extract(
     String destination, {

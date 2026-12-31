@@ -16,6 +16,7 @@ class NativeEngine {
       info.ref.struct_size = sizeOf<aa_api_info>();
       check(api.aa_get_api_info(info), nullptr);
       directoryBrowser = info.ref.features & AA_FEATURE_DIRECTORY_BROWSER != 0;
+      testDelete = info.ref.features & AA_FEATURE_TEST_DELETE != 0;
       singleFileExport = info.ref.features & AA_FEATURE_SINGLE_FILE_EXPORT != 0;
       if (info.ref.abi_version != AA_ABI_VERSION ||
           info.ref.features & AA_FEATURE_BROWSER == 0 ||
@@ -39,6 +40,7 @@ class NativeEngine {
   final LiteArcNative api;
   bool singleFileExport = false;
   bool directoryBrowser = false;
+  bool testDelete = false;
   late final Pointer<aa_engine> engine;
   int archive = 0, query = 0, task = 0;
 
@@ -219,7 +221,36 @@ class NativeEngine {
     final t = a<Uint64>();
     final error = a<Pointer<aa_error>>();
     int status;
-    if (op == 'compress') {
+    if (op == 'test' || op == 'delete') {
+      if (!testDelete) {
+        throw const BrowserFailure(
+          AA_ABI_MISMATCH,
+          AA_ERROR_UNSUPPORTED_OPERATION,
+          'Testing and deletion require a matching native library',
+        );
+      }
+      if (op == 'test') {
+        final r = a<aa_open_request>();
+        r.ref.struct_size = sizeOf<aa_open_request>();
+        string(r.ref.path, args['path'] as String, a);
+        string(
+          r.ref.password,
+          args['password'] as String? ?? '',
+          a,
+          secret: true,
+        );
+        status = api.aa_archive_test(engine, r, t, error);
+      } else {
+        status = api.aa_browser_delete(
+          engine,
+          args['archive'] as int,
+          args['query'] as int,
+          args['selection'] as int,
+          t,
+          error,
+        );
+      }
+    } else if (op == 'compress') {
       final paths = (args['paths'] as List).cast<String>();
       if (paths.isEmpty || paths.length > AA_MAX_REQUEST_ITEMS) {
         throw const BrowserFailure(
@@ -401,6 +432,7 @@ class NativeEngine {
         s.processed_entries,
         s.elapsed_ms,
         taskId: s.task_id,
+        canDelete: testDelete && s.flags & AA_ARCHIVE_CAN_DELETE != 0,
         bytes: s.processed_bytes,
         totalBytes: s.flags & AA_HAS_TOTAL_BYTES != 0 ? s.total_bytes : null,
         totalEntries: s.flags & AA_HAS_TOTAL_ENTRIES != 0

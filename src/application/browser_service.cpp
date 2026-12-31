@@ -1,3 +1,4 @@
+#include "../core/filesystem/compression_io.h"
 #include <algorithm>
 #include <ananarchiver/application/browser_service.h>
 #include <ananarchiver/libarchive_reader.h>
@@ -54,6 +55,8 @@ struct BrowserService::State {
     CancellationToken taskStop;
     std::shared_ptr<const MetadataIndex> index;
     std::shared_ptr<View> view;
+    std::optional<detail::CompressionPathInfo> source;
+    bool deleting = false;
 };
 struct BrowserService::Control {
     std::mutex mutex_;
@@ -88,7 +91,7 @@ bool BrowserService::valid(std::uint64_t archive, std::uint64_t query,
     auto control = control_;
     std::lock_guard lock(control->mutex_);
     const auto& state = control->current_;
-    return state && state->id == archive && !state->stop.stop_requested() &&
+    return state && !state->deleting && state->id == archive && !state->stop.stop_requested() &&
            !state->taskStop.stop_requested() &&
            (!query ||
             (state->view && state->view->id == query && !state->view->taskStop.stop_requested() &&
@@ -131,6 +134,7 @@ Result<BrowserSubmission> BrowserService::open(const std::filesystem::path& path
         TaskType::OpenArchive,
         [control, state, secret, limits, factory = factory_](TaskContext& context) -> Result<void> {
             Stop stop(context.cancellation(), state->stop.get_token());
+            const auto source = detail::inspectCompressionPath(state->path);
             auto reader = factory();
             if (!reader)
                 return std::unexpected(
@@ -193,6 +197,7 @@ Result<BrowserSubmission> BrowserService::open(const std::filesystem::path& path
                 if (control->current_ != state || stop.source.stop_requested())
                     return std::unexpected(stale());
                 state->index = std::move(*index);
+                if (source) state->source = *source;
                 state->taskStop = context.cancellation();
             }
             context.report({}, 0, count, false);
@@ -206,7 +211,8 @@ Result<BrowserSubmission> BrowserService::open(const std::filesystem::path& path
 Result<BrowserSubmission> BrowserService::query(std::uint64_t archive, MetadataQuery request) {
     auto control = control_;
     std::lock_guard lock(control->mutex_);
-    if (!control->current_ || control->current_->id != archive || !control->current_->index ||
+    if (!control->current_ || control->current_->deleting || control->current_->stop.stop_requested() ||
+        control->current_->id != archive || !control->current_->index ||
         control->current_->taskStop.stop_requested())
         return std::unexpected(stale());
     if (control->retiredCount_ >= control->retired_.size())
@@ -251,7 +257,8 @@ Result<TaskId> BrowserService::page(std::uint64_t archive, std::uint64_t query,
                                     std::uint64_t offset, std::size_t rows, std::size_t bytes) {
     auto control = control_;
     std::lock_guard lock(control->mutex_);
-    if (!control->current_ || control->current_->id != archive || !control->current_->view ||
+    if (!control->current_ || control->current_->deleting || control->current_->stop.stop_requested() ||
+        control->current_->id != archive || !control->current_->view ||
         control->current_->view->id != query || !control->current_->view->rows ||
         control->current_->taskStop.stop_requested() ||
         control->current_->view->taskStop.stop_requested())
@@ -279,7 +286,8 @@ Result<TaskId> BrowserService::folderPage(std::uint64_t archive, std::string fol
                                           std::size_t bytes) {
     auto control = control_;
     std::lock_guard lock(control->mutex_);
-    if (!control->current_ || control->current_->id != archive || !control->current_->index ||
+    if (!control->current_ || control->current_->deleting || control->current_->stop.stop_requested() ||
+        control->current_->id != archive || !control->current_->index ||
         control->current_->taskStop.stop_requested())
         return std::unexpected(stale());
     auto state = control->current_;
@@ -303,7 +311,8 @@ Result<BrowserSubmission> BrowserService::select(std::uint64_t archive, std::uin
                                                  std::vector<MetadataRange> ranges, bool all) {
     auto control = control_;
     std::lock_guard lock(control->mutex_);
-    if (!control->current_ || control->current_->id != archive || !control->current_->view ||
+    if (!control->current_ || control->current_->deleting || control->current_->stop.stop_requested() ||
+        control->current_->id != archive || !control->current_->view ||
         control->current_->view->id != query || !control->current_->view->rows ||
         control->current_->taskStop.stop_requested() ||
         control->current_->view->taskStop.stop_requested())
@@ -350,7 +359,8 @@ Result<TaskId> BrowserService::extract(std::uint64_t archive, std::uint64_t quer
     const PasswordGuard guard{request.password ? &*request.password : nullptr};
     auto control = control_;
     std::lock_guard lock(control->mutex_);
-    if (!control->current_ || control->current_->id != archive || !control->current_->view ||
+    if (!control->current_ || control->current_->deleting || control->current_->stop.stop_requested() ||
+        control->current_->id != archive || !control->current_->view ||
         control->current_->view->id != query || !control->current_->view->rows ||
         control->current_->view->selectionId != selection ||
         control->current_->view->readySelectionId != selection ||
@@ -368,7 +378,7 @@ Result<TaskId> BrowserService::extract(std::uint64_t archive, std::uint64_t quer
                                                     CancellationToken stop) -> Result<void> {
             {
                 std::lock_guard guard(control->mutex_);
-                if (control->current_ != state || state->view != view ||
+                if (control->current_ != state || state->deleting || state->stop.stop_requested() || state->view != view ||
                     view->selectionId != selection || state->taskStop.stop_requested() ||
                     view->taskStop.stop_requested() || view->selectionStop.stop_requested() ||
                     stop.stop_requested())
@@ -377,6 +387,77 @@ Result<TaskId> BrowserService::extract(std::uint64_t archive, std::uint64_t quer
             target.selectedIndices = selected->indices;
             target.selectedDirectoryPaths = selected->directories;
             return {};
-        }, exports);
+        },
+        exports);
+}
+
+Result<TaskId> BrowserService::remove(std::uint64_t archive, std::uint64_t query,
+                                      std::uint64_t selection) {
+    auto control = control_;
+    std::lock_guard lock(control->mutex_);
+    auto state = control->current_;
+    if (!state || state->deleting || state->id != archive || !state->source || !state->view ||
+        state->view->id != query || !selection || state->view->readySelectionId != selection ||
+        state->view->selectionId != selection || !state->view->selection ||
+        state->stop.stop_requested() || state->taskStop.stop_requested() ||
+        state->view->taskStop.stop_requested() || state->view->selectionStop.stop_requested())
+        return std::unexpected(stale());
+    auto selected = state->view->selection;
+    auto task = tasks_.start(
+        TaskType::DeleteEntries,
+        [control, state, selected, factory = factory_](TaskContext& context) -> Result<void> {
+            struct Completion {
+                std::shared_ptr<Control> control;
+                std::shared_ptr<State> state;
+                ~Completion() {
+                    std::lock_guard guard(control->mutex_);
+                    state->deleting = false;
+                    // Ordinals may have changed. Even failures require a fresh
+                    // index before another destructive selection is accepted.
+                    state->stop.request_stop();
+                }
+            } completion{control, state};
+            Stop stop(context.cancellation(), state->stop.get_token());
+            auto current = detail::inspectCompressionPath(state->path);
+            if (!current)
+                return std::unexpected(current.error());
+            if (current->identity != state->source->identity ||
+                current->size != state->source->size ||
+                current->modified != state->source->modified)
+                return std::unexpected(
+                    ArchiveError{ArchiveErrorCode::IoError,
+                                 "Archive changed since indexing; reopen it before deleting",
+                                 {},
+                                 state->path});
+            auto reader = factory();
+            if (!reader)
+                return std::unexpected(ArchiveError{
+                    ArchiveErrorCode::BackendError, "Missing archive reader", {}, state->path});
+            auto info = reader->open(state->path, stop.source.get_token());
+            if (!info)
+                return std::unexpected(info.error());
+            if (!info->canDelete)
+                return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
+                                                    "This archive does not support deletion",
+                                                    {},
+                                                    state->path});
+            context.setArchiveInfo(*info);
+            DeleteRequest request;
+            request.selectedIndices = selected->indices;
+            request.selectedDirectoryPaths = selected->directories;
+            request.expectedSource =
+                ArchiveSourceVersion{state->source->identity.device, state->source->identity.file,
+                                     state->source->size, state->source->modified};
+            return reader->remove(
+                request,
+                [&](const ExtractionProgress& progress) {
+                    context.report(progress);
+                    return !stop.source.stop_requested();
+                },
+                stop.source.get_token());
+        });
+    if (task)
+        state->deleting = true;
+    return task;
 }
 } // namespace ananarchiver::application

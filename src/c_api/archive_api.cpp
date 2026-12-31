@@ -4,6 +4,21 @@ using namespace ananarchiver;
 using namespace ananarchiver::c_api;
 
 extern "C" {
+aa_status AA_CALL aa_archive_test(aa_engine* engine, const aa_open_request* request,
+                                 aa_task_id* task, const aa_error** error) noexcept {
+    if (task) *task = 0;
+    return boundary(error, [&]() -> aa_status {
+        requestSize(request);
+        if (!task || request->probe_only) invalid("Test task and non-probe request required");
+        auto path = pathInput(request->path);
+        Secret password(request->password);
+        return withEngine(engine, [&] {
+            return submit(*engine, task, [&] {
+                return engine->archives->test(path, std::move(password.text));
+            });
+        });
+    });
+}
 aa_status AA_CALL aa_archive_open(aa_engine* engine, const aa_open_request* request,
                                   aa_task_id* task, const aa_error** error) noexcept {
     if (task)

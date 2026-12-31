@@ -71,6 +71,7 @@ ananarchiver_project_options(ananarchiver_core)
 
 add_library(ananarchiver_libarchive STATIC
     src/backend/libarchive/libarchive_reader.cpp
+    src/backend/libarchive/archive_operations.cpp
     src/backend/libarchive/libarchive_writer.cpp
     src/backend/libarchive/read_session.cpp
     src/backend/libarchive/entry_metadata.cpp

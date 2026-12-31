@@ -515,10 +515,62 @@ void localDirectories() {
     check(aa_directory_request_page(engine.handle, &paging, &task, nullptr) == AA_INVALID_ARGUMENT,
           "invalid directory page bounds accepted");
 }
+void testAndDelete() {
+    TemporaryDirectory temp;
+    const auto file = temp.path / "modify.zip";
+    createFixture(file, FixtureFormat::Zip, {{"dir/child", "child"}, {"dir2/keep", "keep"},
+        {"duplicate", "first"}, {"duplicate", "second"}});
+    Engine engine;
+    aa_api_info api{sizeof(api)};
+    check(aa_get_api_info(&api) == AA_OK && (api.features & AA_FEATURE_TEST_DELETE), "operation features");
+    const auto source = pathToUtf8(file);
+    aa_open_request request{sizeof(request), 0, input(source), {}};
+    aa_task_id task{};
+    check(aa_archive_test(engine.handle, &request, &task, nullptr) == AA_OK, "submit integrity test");
+    auto tested = wait(engine.handle, task);
+    check(tested->state == AA_TASK_SUCCEEDED && tested->type == AA_TASK_TEST &&
+          tested->processed_bytes == 20 && tested->processed_entries == 4, "integrity snapshot");
+    release(engine.handle, task);
+    auto browser = open(engine.handle, file);
+    check(query(engine.handle, browser, {}, "duplicate", 1, true) == 2, "duplicate filter");
+    auto selected = select(engine.handle, browser, {{0, 1}});
+    check(aa_browser_delete(engine.handle, browser.archive, browser.query, selected, &task, nullptr) == AA_OK,
+          "submit sorted duplicate deletion");
+    auto deleted = wait(engine.handle, task);
+    check(deleted->state == AA_TASK_SUCCEEDED && deleted->type == AA_TASK_DELETE,
+          "delete task failed: " + (deleted->error ? text(deleted->error->message) : ""));
+    release(engine.handle, task);
+    check(aa_browser_delete(engine.handle, browser.archive, browser.query, selected, &task, nullptr) == AA_STALE_VIEW,
+          "reused stale deletion selection");
+    browser = open(engine.handle, file);
+    check(query(engine.handle, browser, {}, "duplicate") == 1, "duplicate deletion count");
+    check(page(engine.handle, browser)->rows[0].entry.size == 5, "wrong duplicate deleted");
+    check(query(engine.handle, browser, {}, "dir") == 2, "directory query");
+    selected = select(engine.handle, browser, {{0, 1}});
+    check(aa_browser_delete(engine.handle, browser.archive, browser.query, selected, &task, nullptr) == AA_OK,
+          "submit implicit directory deletion");
+    check(wait(engine.handle, task)->state == AA_TASK_SUCCEEDED, "implicit directory delete");
+    release(engine.handle, task);
+    browser = open(engine.handle, file);
+    check(query(engine.handle, browser, {}, "dir2") == 1, "directory boundary corrupted");
+    selected = select(engine.handle, browser, {}, true);
+    // A selection must never apply to an archive replaced since indexing.
+    createFixture(file, FixtureFormat::Zip, {{"replacement", "new unrelated contents"}});
+    check(aa_browser_delete(engine.handle, browser.archive, browser.query, selected, &task, nullptr) == AA_OK,
+          "submit changed source deletion");
+    auto changed = wait(engine.handle, task);
+    check(changed->state == AA_TASK_FAILED && changed->error && changed->error->code == AA_ERROR_IO,
+          "changed source was deleted");
+    release(engine.handle, task);
+    request.probe_only = 1;
+    check(aa_archive_test(engine.handle, &request, &task, nullptr) == AA_INVALID_ARGUMENT && task == 0,
+          "test accepted probe-only request");
+}
 } // namespace
 int main() {
     initializeFixtureLocale();
     Tests tests;
+    tests.run("integrity tasks, sorted deletion, stale identities and changed source", testAndDelete);
     tests.run("local directories, roots, bounded pages, Unicode and stale identities",
               localDirectories);
     tests.run("single regular file export resolution and ambiguity", singleFileExport);

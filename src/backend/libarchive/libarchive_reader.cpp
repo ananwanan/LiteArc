@@ -2,6 +2,7 @@
 #include "../../core/archive/archive_unicode_scope.h"
 #include "entry_metadata.h"
 #include "extraction.h"
+#include "archive_operations.h"
 #include "read_session.h"
 #include <new>
 
@@ -13,6 +14,16 @@ class LibArchiveReader final : public ArchiveReader {
   public:
     explicit LibArchiveReader(ArchiveReadLimits limits) : limits_(limits) {}
     ~LibArchiveReader() override { scrubPassword(password_); }
+
+    Result<void> test(const ProgressCallback& callback, CancellationToken cancellation,
+                      ExtractionLimits limits) override {
+        return processArchive(path_, limits_, password_, nullptr, limits, callback, cancellation);
+    }
+    Result<void> remove(const DeleteRequest& request, const ProgressCallback& callback,
+                        CancellationToken cancellation) override {
+        return processArchive(path_, limits_, password_, &request, request.limits, callback,
+                              cancellation);
+    }
 
     Result<ArchiveInfo> open(const std::filesystem::path& file,
                              CancellationToken cancellation) override {
@@ -61,6 +72,7 @@ class LibArchiveReader final : public ArchiveReader {
             }
             info.encrypted = archive_read_has_encrypted_entries(session.handle.get()) > 0 ||
                              (entry != nullptr && archive_entry_is_encrypted(entry) > 0);
+            info.canDelete = !info.encrypted && canRewriteArchive(session.handle.get());
             if (cancellation.stop_requested()) {
                 return std::unexpected(
                     makeError(ArchiveErrorCode::Cancelled, "Archive operation cancelled", file));

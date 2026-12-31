@@ -3,6 +3,7 @@
 #include "ananarchiver/archive_entry.h"
 #include "ananarchiver/archive_error.h"
 #include "ananarchiver/archive_format.h"
+#include "ananarchiver/archive_operations.h"
 #include "ananarchiver/cancellation.h"
 #include "ananarchiver/extraction.h"
 
@@ -20,6 +21,7 @@ struct ArchiveInfo {
     // True when encryption was identified while probing the first header.
     // Further encrypted entries can be discovered during enumeration.
     bool encrypted = false;
+    bool canDelete = false; // Backend format/filter capability; revalidated before rewriting.
 };
 
 using EntryCallback = std::function<bool(const ArchiveEntry&)>;
@@ -54,6 +56,17 @@ public:
                                  CancellationToken = {}) {
         return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
                                             "Reader does not support extraction", {}, {}});
+    }
+
+    virtual Result<void> test(const ProgressCallback& = {}, CancellationToken = {},
+                              ExtractionLimits = {}) {
+        return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
+                                            "Reader does not support integrity testing", {}, {}});
+    }
+    virtual Result<void> remove(const DeleteRequest&, const ProgressCallback& = {},
+                                CancellationToken = {}) {
+        return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
+                                            "Reader does not support archive rewriting", {}, {}});
     }
 };
 

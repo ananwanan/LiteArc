@@ -140,6 +140,8 @@ class AppLocalizationsZh extends AppLocalizations {
       'probe': '识别文件类型',
       'directory': '加载本地目录',
       'directoryPage': '加载本地文件',
+      'test': '测试压缩包',
+      'delete': '删除归档条目',
       'other': '文件任务',
     });
     return '$_temp0';
@@ -419,6 +421,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get refresh => '刷新 (F5)';
+
+  @override
+  String get deleteUnavailable => '请选择可写的非加密 ZIP、7z 或 TAR 归档中的条目；临时嵌套归档不支持删除。';
+
+  @override
+  String deleteConfirmation(int count) {
+    return '删除选中的 $count 项及所选文件夹的全部内容？此操作将重写压缩包，完成后无法撤销。';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -552,6 +562,8 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
       'probe': '识别文件类型',
       'directory': '加载本地目录',
       'directoryPage': '加载本地文件',
+      'test': '测试压缩包',
+      'delete': '删除归档条目',
       'other': '文件任务',
     });
     return '$_temp0';
@@ -831,4 +843,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get refresh => '刷新 (F5)';
+
+  @override
+  String get deleteUnavailable => '请选择可写的非加密 ZIP、7z 或 TAR 归档中的条目；临时嵌套归档不支持删除。';
+
+  @override
+  String deleteConfirmation(int count) {
+    return '删除选中的 $count 项及所选文件夹的全部内容？此操作将重写压缩包，完成后无法撤销。';
+  }
 }

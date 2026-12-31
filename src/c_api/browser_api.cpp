@@ -39,6 +39,20 @@ struct BrowserResult final : aa_browser_result {
 } // namespace
 
 extern "C" {
+aa_status AA_CALL aa_browser_delete(aa_engine* engine, aa_archive_id archive, aa_query_id query,
+                                   aa_selection_id selection, aa_task_id* task,
+                                   const aa_error** error) noexcept {
+    if (task) *task = 0;
+    return boundary(error, [&]() -> aa_status {
+        if (!task || !archive || !query || !selection) invalid("A native deletion selection is required");
+        return withEngine(engine, [&]() -> aa_status {
+            if (!engine->browser->valid(archive, query, selection)) return AA_STALE_VIEW;
+            return submit(*engine, task, [&] {
+                return engine->browser->remove(archive, query, selection);
+            });
+        });
+    });
+}
 aa_status AA_CALL aa_directory_close(aa_engine* engine) noexcept {
     return boundary(nullptr, [&] {
         return withEngine(engine, [&]() -> aa_status {

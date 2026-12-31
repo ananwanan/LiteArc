@@ -14,7 +14,7 @@
 namespace ananarchiver::application {
 
 using TaskId = std::uint64_t;
-enum class TaskType { OpenArchive, ExtractArchive, CompressArchive, BrowseArchive };
+enum class TaskType { OpenArchive, ExtractArchive, CompressArchive, BrowseArchive, TestArchive, DeleteEntries };
 struct BrowserTaskResult;
 enum class TaskState { Pending, Running, Cancelling, Cancelled, Succeeded, Failed };
 

@@ -61,7 +61,7 @@
       }
     }
   },
-  "operation": "{value, select, open{打开压缩包} query{加载目录} page{加载文件} folders{加载文件夹} selection{选择文件} extractAll{解压全部} extractSelected{解压选中} compress{创建压缩包} export{准备文件} probe{识别文件类型} directory{加载本地目录} directoryPage{加载本地文件} other{文件任务}}",
+  "operation": "{value, select, open{打开压缩包} query{加载目录} page{加载文件} folders{加载文件夹} selection{选择文件} extractAll{解压全部} extractSelected{解压选中} compress{创建压缩包} export{准备文件} probe{识别文件类型} directory{加载本地目录} directoryPage{加载本地文件} test{测试压缩包} delete{删除归档条目} other{文件任务}}",
   "@operation": {
     "placeholders": {
       "value": {
@@ -155,5 +155,14 @@
   "browseLocal": "浏览本地文件",
   "openFolder": "打开文件夹",
   "location": "输入文件夹或压缩包路径",
-  "refresh": "刷新 (F5)"
+  "refresh": "刷新 (F5)",
+  "deleteUnavailable": "请选择可写的非加密 ZIP、7z 或 TAR 归档中的条目；临时嵌套归档不支持删除。",
+  "deleteConfirmation": "删除选中的 {count} 项及所选文件夹的全部内容？此操作将重写压缩包，完成后无法撤销。",
+  "@deleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

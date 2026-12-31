@@ -319,7 +319,7 @@ abstract class AppLocalizations {
   /// No description provided for @operation.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} other{Archive task}}'**
+  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} test{Testing archive} delete{Deleting entries} other{Archive task}}'**
   String operation(String value);
 
   /// No description provided for @taskState.
@@ -753,6 +753,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh (F5)'**
   String get refresh;
+
+  /// No description provided for @deleteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Select entries in a writable, unencrypted ZIP, 7z or TAR archive. Temporary nested archives cannot be edited.'**
+  String get deleteUnavailable;
+
+  /// No description provided for @deleteConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} selected items and all contents of selected folders? This rewrites the archive and cannot be undone after completion.'**
+  String deleteConfirmation(int count);
 }
 
 class _AppLocalizationsDelegate

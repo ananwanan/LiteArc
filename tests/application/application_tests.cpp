@@ -604,6 +604,26 @@ void committedCompressionWinsLateStop() {
           "installed archive was incorrectly reported as cancelled");
 }
 
+void committedDeletionWinsLateStop() {
+    TaskManager tasks;
+    std::atomic<bool> started = false;
+    auto id = tasks.start(TaskType::DeleteEntries, [&](TaskContext& context) -> Result<void> {
+        started = true;
+        while (!context.cancellation().stop_requested())
+            std::this_thread::sleep_for(1ms);
+        // Synthetic commit won the race with cancellation. Backend success is
+        // authoritative, just as it is for atomic archive creation.
+        return {};
+    });
+    check(id.has_value(), "delete commit race submission");
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    while (!started && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(1ms);
+    check(started && tasks.cancel(*id), "delete commit race cancellation");
+    check(awaitTerminal(tasks, *id).state == TaskState::Succeeded && tasks.release(*id),
+          "committed deletion incorrectly reported cancelled");
+}
+
 void compressionFactoryFailure() {
     TaskManager tasks;
     ArchiveService service(tasks, {}, [] { return std::unique_ptr<ArchiveWriter>{}; });
@@ -685,6 +705,7 @@ int main() {
         {"compression phases and real byte progress", compressionServicePhasesAndProgress},
         {"compression cancellation and shutdown", compressionCancellationAndShutdown},
         {"committed compression versus late stop", committedCompressionWinsLateStop},
+        {"committed deletion versus late stop", committedDeletionWinsLateStop},
         {"structured compression factory failure", compressionFactoryFailure},
         {"real application compression round trip", realCompressionService},
     };

@@ -145,6 +145,12 @@ SnapshotResult::SnapshotResult(application::TaskSnapshot snapshot)
     case application::TaskType::BrowseArchive:
         type = AA_TASK_BROWSE;
         break;
+    case application::TaskType::TestArchive:
+        type = AA_TASK_TEST;
+        break;
+    case application::TaskType::DeleteEntries:
+        type = AA_TASK_DELETE;
+        break;
     }
     switch (source.state) {
     case application::TaskState::Pending:
@@ -190,6 +196,8 @@ SnapshotResult::SnapshotResult(application::TaskSnapshot snapshot)
         format_name = view(source.archive->formatName);
         if (source.archive->encrypted)
             flags |= AA_ARCHIVE_ENCRYPTED;
+        if (source.archive->canDelete)
+            flags |= AA_ARCHIVE_CAN_DELETE;
     }
     if (source.error) {
         failure = std::make_unique<ErrorResult>(*source.error);

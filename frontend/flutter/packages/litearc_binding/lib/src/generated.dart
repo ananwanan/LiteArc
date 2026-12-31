@@ -108,6 +108,36 @@ class LiteArcNative {
         )
       >();
 
+  int aa_archive_test(
+    ffi.Pointer<aa_engine> engine,
+    ffi.Pointer<aa_open_request> request,
+    ffi.Pointer<ffi.Uint64> task,
+    ffi.Pointer<ffi.Pointer<aa_error>> error,
+  ) {
+    return _aa_archive_test(engine, request, task, error);
+  }
+
+  late final _aa_archive_testPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Uint32 Function(
+            ffi.Pointer<aa_engine>,
+            ffi.Pointer<aa_open_request>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Pointer<aa_error>>,
+          )
+        >
+      >('aa_archive_test');
+  late final _aa_archive_test = _aa_archive_testPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<aa_engine>,
+          ffi.Pointer<aa_open_request>,
+          ffi.Pointer<ffi.Uint64>,
+          ffi.Pointer<ffi.Pointer<aa_error>>,
+        )
+      >();
+
   int aa_browser_close(ffi.Pointer<aa_engine> arg0, int arg1) {
     return _aa_browser_close(arg0, arg1);
   }
@@ -120,6 +150,42 @@ class LiteArcNative {
       >('aa_browser_close');
   late final _aa_browser_close = _aa_browser_closePtr
       .asFunction<int Function(ffi.Pointer<aa_engine>, int)>();
+
+  int aa_browser_delete(
+    ffi.Pointer<aa_engine> engine,
+    int archive,
+    int query,
+    int selection,
+    ffi.Pointer<ffi.Uint64> task,
+    ffi.Pointer<ffi.Pointer<aa_error>> error,
+  ) {
+    return _aa_browser_delete(engine, archive, query, selection, task, error);
+  }
+
+  late final _aa_browser_deletePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Uint32 Function(
+            ffi.Pointer<aa_engine>,
+            ffi.Uint64,
+            ffi.Uint64,
+            ffi.Uint64,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Pointer<aa_error>>,
+          )
+        >
+      >('aa_browser_delete');
+  late final _aa_browser_delete = _aa_browser_deletePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<aa_engine>,
+          int,
+          int,
+          int,
+          ffi.Pointer<ffi.Uint64>,
+          ffi.Pointer<ffi.Pointer<aa_error>>,
+        )
+      >();
 
   int aa_browser_export(
     ffi.Pointer<aa_engine> engine,
@@ -793,6 +859,8 @@ const int AA_ABI_MISMATCH = 2;
 
 const int AA_ABI_VERSION = 1;
 
+const int AA_ARCHIVE_CAN_DELETE = 64;
+
 const int AA_ARCHIVE_ENCRYPTED = 16;
 
 const int AA_ARCHIVE_ERROR = 8;
@@ -870,6 +938,8 @@ const int AA_FEATURE_METADATA_STREAM = 8;
 const int AA_FEATURE_OPEN = 1;
 
 const int AA_FEATURE_SINGLE_FILE_EXPORT = 128;
+
+const int AA_FEATURE_TEST_DELETE = 1024;
 
 const int AA_FORMAT_7Z = 2;
 
@@ -973,6 +1043,8 @@ const int AA_TASK_CANCELLING = 3;
 
 const int AA_TASK_COMPRESS = 3;
 
+const int AA_TASK_DELETE = 6;
+
 const int AA_TASK_EXTRACT = 2;
 
 const int AA_TASK_FAILED = 6;
@@ -984,6 +1056,8 @@ const int AA_TASK_PENDING = 1;
 const int AA_TASK_RUNNING = 2;
 
 const int AA_TASK_SUCCEEDED = 5;
+
+const int AA_TASK_TEST = 5;
 
 final class aa_api_info extends ffi.Struct {
   @ffi.Uint32()

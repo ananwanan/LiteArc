@@ -77,6 +77,7 @@ class TaskProgress {
     this.phase = 0,
     this.conflict,
     this.error,
+    this.canDelete = false,
   });
   final String operation;
   final int state, entries, elapsedMs;
@@ -86,11 +87,14 @@ class TaskProgress {
   final String currentFile;
   final TaskConflict? conflict;
   final BrowserFailure? error;
+  final bool canDelete;
   bool get terminal => state == 4 || state == 5 || state == 6;
   bool get isArchiveOperation =>
       operation == 'extractAll' ||
       operation == 'extractSelected' ||
       operation == 'compress' ||
+      operation == 'test' ||
+      operation == 'delete' ||
       operation == 'export';
 }
 

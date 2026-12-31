@@ -63,5 +63,7 @@ decode data to reach later headers; listing is not a CRC/integrity test.
 Application already supports safe extraction and capability-driven creation.
 Flutter must use those implementations, including password/overwrite interaction,
 atomic output, resource limits and cancellation, with new frontend evidence.
-TestArchive, archive rewriting and bounded previews remain separate future work.
+Integrity testing and selection-based deletion now use the same managed tasks,
+streaming backend and atomic output; see [validation and limits](../validation/2027-01-01-test-delete.md).
+Other archive editing operations and bounded previews remain future work.
 Historical Qt milestone results are not Flutter acceptance results.

@@ -68,6 +68,8 @@ typedef uint32_t aa_status;
 #define AA_TASK_EXTRACT 2u
 #define AA_TASK_COMPRESS 3u
 #define AA_TASK_BROWSE 4u
+#define AA_TASK_TEST 5u
+#define AA_TASK_DELETE 6u
 #define AA_TASK_PENDING 1u
 #define AA_TASK_RUNNING 2u
 #define AA_TASK_CANCELLING 3u
@@ -112,12 +114,14 @@ typedef uint32_t aa_status;
 #define AA_FEATURE_METADATA_STREAM 8u
 #define AA_FEATURE_ASYNC_CLEANUP 16u
 #define AA_FEATURE_BROWSER 32u
+#define AA_FEATURE_TEST_DELETE 1024u
 #define AA_HAS_TOTAL_BYTES 1u
 #define AA_HAS_TOTAL_ENTRIES 2u
 #define AA_HAS_ETA 4u
 #define AA_HAS_ARCHIVE 8u
 #define AA_ARCHIVE_ENCRYPTED 16u
 #define AA_HAS_CONFLICT 32u
+#define AA_ARCHIVE_CAN_DELETE 64u
 #define AA_SIZE_KNOWN 1u
 #define AA_COMPRESSED_SIZE_KNOWN 2u
 #define AA_MODIFIED_KNOWN 4u
@@ -265,6 +269,17 @@ typedef struct aa_capability_batch {
 typedef uint64_t aa_archive_id;
 typedef uint64_t aa_query_id;
 typedef uint64_t aa_selection_id;
+/* Integrity testing streams every payload through the backend, without disk
+ * extraction. probe_only must be zero. Supports task cancellation/passwords.
+ * Deletion uses only a ready native selection. It rewrites supported containers
+ * and atomically replaces the input; encrypted archives are rejected. The old
+ * browser generation is invalidated on completion, including failure/cancel.
+ * Reopen before browsing or selecting again. Both additions preserve ABI v1. */
+AA_API aa_status AA_CALL aa_archive_test(aa_engine* engine, const aa_open_request* request,
+                                        aa_task_id* task, const aa_error** error) AA_NOEXCEPT;
+AA_API aa_status AA_CALL aa_browser_delete(aa_engine* engine, aa_archive_id archive,
+                                          aa_query_id query, aa_selection_id selection,
+                                          aa_task_id* task, const aa_error** error) AA_NOEXCEPT;
 typedef struct aa_browser_query_request {
     uint32_t struct_size;
     int32_t sort_column; /* -1 archive order, 0 name, 1 size, 2 type, 3 date */

@@ -9,6 +9,17 @@ F4 consumes the existing operation/conflict exports without changing ABI v1,
 its layouts, feature bits or exports. [F4 evidence](../validation/2026-11-06-flutter-operations.md)
 includes real Dart/desktop operations and native writer/policy regressions.
 
+The additive `AA_FEATURE_TEST_DELETE` feature supplies `aa_archive_test` (an
+`aa_open_request` with `probe_only=0`) and `aa_browser_delete` (a ready native
+archive/query/selection triple). Their task types are `AA_TASK_TEST` and
+`AA_TASK_DELETE`; progress/cancellation/error ownership use the existing APIs.
+`AA_ARCHIVE_CAN_DELETE` in open snapshots advertises backend format/filter
+support. Deletion revalidates content and the indexed source identity on workers;
+encrypted archives are rejected. While deleting the generation is unavailable;
+every completed deletion attempt invalidates it. Reopen after success, failure or
+cancellation before querying/selecting again. Existing struct layouts and ABI v1
+remain unchanged. See [tested scope and limits](../validation/2027-01-01-test-delete.md).
+
 ## Build and validation
 
 The existing Core presets build the library by default, without a GUI SDK:

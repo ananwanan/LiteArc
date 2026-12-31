@@ -42,6 +42,7 @@ class BrowserService {
                                      std::vector<MetadataRange> ranges, bool all);
     Result<TaskId> extract(std::uint64_t archive, std::uint64_t query, std::uint64_t selection,
                            ExtractionRequest request, TempFileManager* exports = nullptr);
+    Result<TaskId> remove(std::uint64_t archive, std::uint64_t query, std::uint64_t selection);
     bool close(std::uint64_t archive);
     bool contains(std::uint64_t archive) const;
     bool valid(std::uint64_t archive, std::uint64_t query = 0, std::uint64_t selection = 0) const;

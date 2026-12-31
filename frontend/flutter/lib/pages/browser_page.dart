@@ -179,6 +179,39 @@ class _BrowserPageViewState extends State<BrowserPageView> {
     }
   }
 
+  Future<void> delete() async {
+    final c = widget.controller;
+    if (!c.canDeleteSelected) return;
+    final generation = c.generation;
+    final selection = c.selectionHandle;
+    final l = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.deleteEntries),
+        content: Text(l.deleteConfirmation(c.selection.count)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.deleteEntries),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    if (generation != c.generation || selection != c.selectionHandle) {
+      c.operations.reportFailure(
+        const BrowserFailure(9, 5, 'Selection changed before deletion'),
+      );
+      return;
+    }
+    await c.deleteSelected();
+  }
+
   Future<void> drop(List<String> paths) async {
     if (paths.isEmpty || dropping || widget.controller.operations.busy) return;
     setState(() => dropping = true);
@@ -243,6 +276,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
       open: open,
       create: create,
       extract: extract,
+      delete: delete,
       child: Listener(
         onPointerDown: (event) {
           if (ModalRoute.of(context)?.isCurrent != true) return;
@@ -276,6 +310,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                   child: Column(
                     children: [
                       BrowserMenu(
+                        delete: delete,
                         controller: c,
                         hasExports: export != null,
                         settings: widget.settings,
@@ -294,6 +329,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                         onTheme: widget.onTheme,
                       ),
                       BrowserOperationBar(
+                        delete: delete,
                         controller: c,
                         export: export,
                         browseLocal: () => c.openDirectory(''),

@@ -141,6 +141,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'probe': 'Checking file type',
       'directory': 'Loading local folder',
       'directoryPage': 'Loading local files',
+      'test': 'Testing archive',
+      'delete': 'Deleting entries',
       'other': 'Archive task',
     });
     return '$_temp0';
@@ -423,4 +425,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refresh => 'Refresh (F5)';
+
+  @override
+  String get deleteUnavailable =>
+      'Select entries in a writable, unencrypted ZIP, 7z or TAR archive. Temporary nested archives cannot be edited.';
+
+  @override
+  String deleteConfirmation(int count) {
+    return 'Delete $count selected items and all contents of selected folders? This rewrites the archive and cannot be undone after completion.';
+  }
 }

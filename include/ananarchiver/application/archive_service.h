@@ -16,6 +16,7 @@ class ArchiveService {
     Result<TaskId> open(const std::filesystem::path& path, std::string password = {});
     // Content detection only, on a worker; never builds the metadata index.
     Result<TaskId> probe(const std::filesystem::path& path);
+    Result<TaskId> test(const std::filesystem::path& path, std::string password = {});
     Result<TaskId> extract(const std::filesystem::path& path, ExtractionRequest request,
                            SelectionResolver selection = {}, TempFileManager* exports = nullptr);
     // Capability discovery configures backend options only; it performs no IO.

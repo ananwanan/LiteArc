@@ -19,11 +19,13 @@ class BrowserOperationBar extends StatelessWidget {
     required this.extract,
     required this.openSelected,
     required this.find,
+    required this.delete,
   });
   final BrowserController controller;
   final ExportController? export;
   final VoidCallback open, create, openSelected, find, browseLocal;
   final ValueChanged<bool> extract;
+  final VoidCallback delete;
 
   @override
   Widget build(BuildContext context) {
@@ -91,8 +93,7 @@ class BrowserOperationBar extends StatelessWidget {
                 l.testArchive,
                 Icons.fact_check_outlined,
                 const Color(0xff72a477),
-                null,
-                tooltip: '${l.testArchive} · ${l.notImplemented}',
+                archiveReady ? c.testArchive : null,
               ),
               command(
                 l.viewFile,
@@ -109,8 +110,10 @@ class BrowserOperationBar extends StatelessWidget {
                 l.deleteEntries,
                 Icons.delete_outline,
                 const Color(0xffbf7774),
-                null,
-                tooltip: '${l.deleteEntries} · ${l.notImplemented}',
+                c.canDeleteSelected ? delete : null,
+                tooltip: c.canDeleteSelected
+                    ? l.deleteEntries
+                    : l.deleteUnavailable,
               ),
               divider(),
               command(

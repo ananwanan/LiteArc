@@ -53,6 +53,26 @@ Result<TaskId> ArchiveService::probe(const std::filesystem::path& path) {
         });
 }
 
+Result<TaskId> ArchiveService::test(const std::filesystem::path& path, std::string password) {
+    const PasswordGuard guard{&password};
+    auto owned = std::make_shared<ArchiveOperation>();
+    owned->password = std::move(password);
+    return tasks_.start(TaskType::TestArchive,
+        [path, owned, factory = factory_](TaskContext& context) -> Result<void> {
+            auto reader = factory();
+            if (!reader) return std::unexpected(ArchiveError{ArchiveErrorCode::BackendError,
+                                                            "Missing archive reader", {}, path});
+            auto info = reader->open(path, owned->password, context.cancellation());
+            scrubPassword(owned->password);
+            if (!info) return std::unexpected(info.error());
+            context.setArchiveInfo(*info);
+            return reader->test([&](const ExtractionProgress& progress) {
+                context.report(progress);
+                return !context.cancellation().stop_requested();
+            }, context.cancellation());
+        });
+}
+
 Result<TaskId> ArchiveService::open(const std::filesystem::path& path, std::string password) {
     const PasswordGuard guard{&password};
     auto secret = std::make_shared<ArchiveOperation>();

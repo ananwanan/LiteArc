@@ -53,6 +53,7 @@ class _OperationPanelState extends State<OperationPanel> {
     final conflict = p?.conflict;
     final key = conflict == null ? null : (p!.taskId, conflict.id);
     final error = c.error ?? p?.error;
+    final state = error == null ? p?.state ?? 1 : (error.code == 12 ? 4 : 6);
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Padding(
@@ -66,7 +67,7 @@ class _OperationPanelState extends State<OperationPanel> {
                   child: Text(
                     c.waitingForPassword
                         ? l.password
-                        : '${l.operation(c.operation ?? 'open')} · ${l.taskState('s${error != null ? 6 : p?.state ?? 1}')}',
+                        : '${l.operation(c.operation ?? 'open')} · ${l.taskState('s$state')}',
                   ),
                 ),
                 TextButton(
