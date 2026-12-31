@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
 import 'package:intl/intl.dart';
 
 import '../controllers/browser_controller.dart';
 import '../l10n/app_localizations.dart';
 import 'app_icon.dart';
+import 'file_size.dart';
 
 class ArchiveList extends StatefulWidget {
-  const ArchiveList(this.controller, {super.key});
+  const ArchiveList(this.controller, {super.key, this.onOpen});
   final BrowserController controller;
+  final ValueChanged<int>? onOpen;
   @override
   State<ArchiveList> createState() => _ArchiveListState();
 }
@@ -87,6 +90,8 @@ class _ArchiveListState extends State<ArchiveList> {
                           final row = c.rowAt(focusRow);
                           if (row?.folder == true) {
                             unawaited(c.navigate(row!.path));
+                          } else if (row != null) {
+                            widget.onOpen?.call(focusRow);
                           }
                           return KeyEventResult.handled;
                         }
@@ -147,7 +152,7 @@ class _ArchiveListState extends State<ArchiveList> {
                               final selected = c.selection.contains(index);
                               final size = row.folder || row.flags & 1 == 0
                                   ? '—'
-                                  : '${NumberFormat.compact(locale: locale).format(row.size)} B';
+                                  : formatFileSize(row.size, locale);
                               final date = row.flags & 4 == 0
                                   ? '—'
                                   : DateFormat.yMd(locale).add_Hm().format(
@@ -165,91 +170,104 @@ class _ArchiveListState extends State<ArchiveList> {
                               return Semantics(
                                 selected: selected,
                                 label: row.name,
-                                child: Ink(
-                                  color: selected
-                                      ? colors.secondaryContainer
-                                      : index.isOdd
-                                      ? colors.surfaceContainerLowest
-                                      : colors.surface,
-                                  child: InkWell(
-                                    key: ValueKey(
-                                      '${c.archive}:${row.identity}',
-                                    ),
-                                    onTap: () {
-                                      listFocus.requestFocus();
-                                      focusRow = index;
-                                      c.choose(
-                                        index,
-                                        additive:
-                                            HardwareKeyboard
-                                                .instance
-                                                .isControlPressed ||
-                                            HardwareKeyboard
-                                                .instance
-                                                .isMetaPressed,
-                                        extend: HardwareKeyboard
-                                            .instance
-                                            .isShiftPressed,
-                                      );
-                                    },
-                                    onDoubleTap: row.folder
-                                        ? () => c.navigate(row.path)
-                                        : null,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 5,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                AppIcon(
-                                                  row.folder
-                                                      ? 'folder'
-                                                      : 'file',
-                                                  size: 18,
-                                                ),
-                                                const SizedBox(width: 9),
-                                                Expanded(
-                                                  child: Text(
-                                                    row.name,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
+                                child: Listener(
+                                  onPointerDown: (event) {
+                                    if (event.buttons != kPrimaryMouseButton) {
+                                      return;
+                                    }
+                                    listFocus.requestFocus();
+                                    focusRow = index;
+                                    c.choose(
+                                      index,
+                                      additive:
+                                          HardwareKeyboard
+                                              .instance
+                                              .isControlPressed ||
+                                          HardwareKeyboard
+                                              .instance
+                                              .isMetaPressed,
+                                      extend: HardwareKeyboard
+                                          .instance
+                                          .isShiftPressed,
+                                    );
+                                  },
+
+                                  child: Ink(
+                                    color: selected
+                                        ? colors.secondaryContainer
+                                        : index.isOdd
+                                        ? colors.surfaceContainerLowest
+                                        : colors.surface,
+                                    child: InkWell(
+                                      key: ValueKey(
+                                        '${c.archive}:${row.identity}',
+                                      ),
+                                      onDoubleTap: row.folder
+                                          ? () => c.navigate(row.path)
+                                          : () => widget.onOpen?.call(index),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 5,
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
                                                   ),
-                                                ),
-                                              ],
+                                              child: Row(
+                                                children: [
+                                                  AppIcon(
+                                                    row.folder
+                                                        ? 'folder'
+                                                        : 'file',
+                                                    size: 18,
+                                                  ),
+                                                  const SizedBox(width: 9),
+                                                  Expanded(
+                                                    child: Text(
+                                                      row.name,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        Expanded(
-                                          flex: 2,
-                                          child: Text(
-                                            size,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        if (!compact)
                                           Expanded(
                                             flex: 2,
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 12,
+                                              ),
+                                              child: Text(
+                                                size,
+                                                textAlign: TextAlign.right,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ),
+                                          if (!compact)
+                                            Expanded(
+                                              flex: 2,
+                                              child: Text(
+                                                type,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          Expanded(
+                                            flex: 3,
                                             child: Text(
-                                              type,
+                                              date,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                        Expanded(
-                                          flex: 3,
-                                          child: Text(
-                                            date,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -270,7 +288,7 @@ class _ArchiveListState extends State<ArchiveList> {
     final c = widget.controller;
     return TextButton(
       style: TextButton.styleFrom(
-        alignment: Alignment.centerLeft,
+        alignment: column == 1 ? Alignment.centerRight : Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
       onPressed: () => c.setSort(column),

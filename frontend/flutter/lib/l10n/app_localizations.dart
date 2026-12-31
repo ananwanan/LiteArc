@@ -127,13 +127,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your archives, clearly arranged.'**
+  /// **'Open an archive'**
   String get homeTitle;
 
   /// No description provided for @homeBody.
   ///
   /// In en, this message translates to:
-  /// **'Open an archive to browse its folders and files.'**
+  /// **'Browse, extract, or create archives.'**
   String get homeBody;
 
   /// No description provided for @archiveRoot.
@@ -319,7 +319,7 @@ abstract class AppLocalizations {
   /// No description provided for @operation.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, open{Opening archive} query{Querying folder} page{Loading files} folders{Loading folders} selection{Resolving selection} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing desktop files} probe{Detecting dropped file} other{Archive task}}'**
+  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} other{Archive task}}'**
   String operation(String value);
 
   /// No description provided for @taskState.
@@ -337,7 +337,7 @@ abstract class AppLocalizations {
   /// No description provided for @components.
   ///
   /// In en, this message translates to:
-  /// **'Components and build'**
+  /// **'Open-source components and licenses'**
   String get components;
 
   /// No description provided for @licenses.
@@ -559,14 +559,32 @@ abstract class AppLocalizations {
   /// No description provided for @exportRetention.
   ///
   /// In en, this message translates to:
-  /// **'Desktop targets may read files after a drag or after LiteArc exits. Handed-off output stays in these private folders across restarts. Release only after all target copies have finished. Four exports / 512 MiB each; prepared output expires after ten minutes before handoff.'**
+  /// **'Files opened in another application or shared by drag and drop are kept until you release them. Close those files and wait for all copies to finish before cleaning up. Up to four temporary exports, 512 MB each, can be retained.'**
   String get exportRetention;
 
   /// No description provided for @releaseExports.
   ///
   /// In en, this message translates to:
-  /// **'All target copies finished: release files'**
+  /// **'Release files after use'**
   String get releaseExports;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back (Alt+Left)'**
+  String get back;
+
+  /// No description provided for @forward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward (Alt+Right)'**
+  String get forward;
 }
 
 class _AppLocalizationsDelegate

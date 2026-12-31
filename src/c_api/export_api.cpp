@@ -32,10 +32,10 @@ aa_status AA_CALL aa_export_control(aa_engine* engine, const aa_export_request* 
         *result = nullptr;
     return boundary(error, [&]() -> aa_status {
         requestSize(request);
-        if (!result || request->action < 1 || request->action > 7)
+        if (!result || request->action < 1 || request->action > 8)
             invalid("Export control output/action required");
         auto path = request->path.size ? pathInput(request->path) : std::filesystem::path{};
-        if ((request->action <= 4 || request->action == 7) &&
+        if ((request->action <= 4 || request->action >= 7) &&
             (!path.is_absolute() || path.lexically_normal() != path))
             invalid("An absolute normalized private export path is required");
         return withEngine(engine, [&]() -> aa_status {
@@ -60,7 +60,36 @@ aa_status AA_CALL aa_export_control(aa_engine* engine, const aa_export_request* 
             } else {
                 if (!manager.hold(path))
                     return AA_NOT_FOUND;
-                if (request->action == 2) {
+                if (request->action == 8) {
+                    // A single selected file may retain its parent directories.
+                    // Resolve the actual output here, never rebuild an archive
+                    // pathname in Dart or follow an exported symbolic link.
+                    std::size_t visited = 0;
+                    for (auto it = std::filesystem::recursive_directory_iterator(path);
+                         it != std::filesystem::recursive_directory_iterator{}; ++it) {
+                        if (++visited > 10000 || it.depth() > 256)
+                            throw BoundaryFailure{AA_RESOURCE_LIMIT,
+                                                  {ArchiveErrorCode::ResourceLimitExceeded,
+                                                   "Single-file export traversal limit",
+                                                   {},
+                                                   path}};
+                        const auto status = it->symlink_status();
+                        if (std::filesystem::is_symlink(status)) {
+                            it.disable_recursion_pending();
+                            continue;
+                        }
+                        if (!std::filesystem::is_regular_file(status))
+                            continue;
+                        if (!output->text.empty())
+                            invalid("Single-file export contains multiple files");
+                        auto text = pathToUtf8(it->path());
+                        if (text.size() > AA_MAX_PAGE_BYTES)
+                            invalid("Single-file export path exceeds response budget");
+                        output->text.push_back(std::move(text));
+                    }
+                    if (output->text.empty())
+                        invalid("Single-file export contains no regular file");
+                } else if (request->action == 2) {
                     std::size_t bytes = 0;
                     for (const auto& child : std::filesystem::directory_iterator(path)) {
                         if (child.is_symlink() ||

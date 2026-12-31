@@ -41,7 +41,14 @@ class BrowserShortcuts extends StatelessWidget {
             ? keyboard.isMetaPressed
             : keyboard.isControlPressed;
         final key = event.logicalKey;
-        if (primary && key == LogicalKeyboardKey.keyO) {
+        if ((keyboard.isAltPressed && key == LogicalKeyboardKey.arrowLeft) ||
+            key == LogicalKeyboardKey.browserBack) {
+          unawaited(c.back());
+        } else if ((keyboard.isAltPressed &&
+                key == LogicalKeyboardKey.arrowRight) ||
+            key == LogicalKeyboardKey.browserForward) {
+          unawaited(c.forward());
+        } else if (primary && key == LogicalKeyboardKey.keyO) {
           unawaited(open());
         } else if (primary &&
             key == LogicalKeyboardKey.keyN &&

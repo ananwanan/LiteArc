@@ -103,7 +103,7 @@ void main() {
       final c = BrowserController(t);
       await tester.pumpWidget(LiteArcApp(controller: c, platform: Picker()));
       await tester.pumpAndSettle();
-      expect(find.text('Your archives, clearly arranged.'), findsOneWidget);
+      expect(find.text('Open an archive'), findsOneWidget);
       expect(t.requests, isEmpty);
       await tester.tap(find.text('Open archive').last);
       await tester.pumpAndSettle();
@@ -123,14 +123,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.search, 'needle');
       expect(c.selection.count, 0);
-      await tester.tap(find.byTooltip('Language'));
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Language'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('简体中文'));
       await tester.pumpAndSettle();
       expect(find.text('轻匣'), findsOneWidget);
-      await tester.tap(find.byTooltip('关闭归档'));
+      await tester.tap(find.byTooltip('关闭压缩包'));
       await tester.pumpAndSettle();
-      expect(find.text('归档文件，清晰有序。'), findsOneWidget);
+      expect(find.text('打开压缩包'), findsNWidgets(3));
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       expect(t.closed, true);

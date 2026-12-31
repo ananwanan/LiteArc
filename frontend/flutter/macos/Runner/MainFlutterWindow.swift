@@ -37,6 +37,14 @@ class MainFlutterWindow: NSWindow {
         result(nil)
         return
       }
+      if call.method == "openFile", let path = call.arguments as? String {
+        if NSWorkspace.shared.open(URL(fileURLWithPath: path)) {
+          result(nil)
+        } else {
+          result(FlutterError(code: "open_file", message: "Could not open the file with its default application", details: nil))
+        }
+        return
+      }
       guard call.method == "title", let title = call.arguments as? String else {
         result(FlutterMethodNotImplemented)
         return

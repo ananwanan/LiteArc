@@ -793,6 +793,8 @@ const int AA_FEATURE_METADATA_STREAM = 8;
 
 const int AA_FEATURE_OPEN = 1;
 
+const int AA_FEATURE_SINGLE_FILE_EXPORT = 128;
+
 const int AA_FORMAT_7Z = 2;
 
 const int AA_FORMAT_TAR = 3;

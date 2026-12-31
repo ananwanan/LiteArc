@@ -43,6 +43,37 @@ bool FlutterWindow::OnCreate() {
             result->Success();
             return;
         }
+        if (call.method_name() == "openFile") {
+            const auto* file =
+                call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;
+            if (!file || file->empty() || file->size() > 65536 ||
+                file->find('\0') != std::string::npos) {
+                result->Error("open_file", "A valid local file path is required");
+                return;
+            }
+            const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, file->data(),
+                                                   static_cast<int>(file->size()), nullptr, 0);
+            if (!length) {
+                result->Error("open_file", "Invalid UTF-8 file path");
+                return;
+            }
+            std::wstring wide(static_cast<std::size_t>(length), L'\0');
+            MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, file->data(),
+                                static_cast<int>(file->size()), wide.data(), length);
+            SHELLEXECUTEINFOW info{sizeof(info)};
+            info.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+            info.hwnd = GetHandle();
+            info.lpVerb = L"open";
+            info.lpFile = wide.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            if (!ShellExecuteExW(&info)) {
+                result->Error("open_file", "Could not open the file with its default application",
+                              flutter::EncodableValue(static_cast<int32_t>(GetLastError())));
+            } else {
+                result->Success();
+            }
+            return;
+        }
         if (call.method_name() == "state") {
             WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
             if (!GetWindowPlacement(GetHandle(), &placement)) {

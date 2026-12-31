@@ -288,3 +288,24 @@ stable releases; no prerelease or overrides selected. Its native Rust component
 is part of the plugin, not an archive backend. Both pub upgrades were run.
 Native codec builds replay the existing verified dependency resolution; this
 is not a new latest-backend resolution. F5 acceptance is recorded separately.
+
+
+## 文件打开、设置菜单与导航（2026-12-31）
+
+- 语言和主题收进“设置”菜单，保留系统/中文/英文与跟随系统/浅色/深色选项。
+  文件大小按 1024 换算为 B、KB、MB、GB 等，最多两位小数；目录及未知大小显示“—”。
+- 双击或 Enter 打开单个文件：立即提交该行的原生 selection，后台安全导出，
+  再按内容 probe。嵌套归档在当前窗口继续浏览，普通文件通过平台 adapter 交给默认应用。
+  链接及特殊文件不作为普通文件打开。密码、取消、资源限制及不安全路径沿用现有 Core。
+- C ABI v1 新增 `AA_FEATURE_SINGLE_FILE_EXPORT` 和 export-control action 8：
+  在受管理根内找到唯一普通文件，跳过符号链接，最多遍历 10,000 节点/256 层，
+  多文件或无文件明确失败。FFI worker 执行控制接口，Dart 不拼接不可信归档路径。
+- 后退/前进按钮、鼠标侧键、Alt+Left/Right 共用有界历史，包含归档路径与当前目录。
+  新导航清空前进分支，关闭归档清空历史；切换后选择/搜索重新查询。
+  嵌套压缩包使用原始层级名称显示，不把临时路径加入最近记录。
+- 嵌套输出在历史仍引用时保留，离开历史或关闭后后台清理；退出由原生管理器清理。
+  外部应用使用的输出在退出后仍保留，由“临时文件”明确释放。外部编辑不会自动回写压缩包。
+  这些操作和拖出共享四个临时根及每次 512 MiB/10,000 源条目/十分钟的现有预算；
+  因此大源归档可能被预算拒绝，不能声称任意深度或大小的嵌套打开已验收。
+
+验证与平台范围见 [本轮验证记录](../validation/2026-12-31-desktop-file-opening.md)。

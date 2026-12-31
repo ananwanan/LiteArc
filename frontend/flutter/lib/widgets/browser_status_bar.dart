@@ -19,7 +19,7 @@ class BrowserStatusBar extends StatelessWidget {
         children: [
           Text(c.isHome ? l.home : l.status(c.total, c.selection.count)),
           const Spacer(),
-          if (c.progress case final p?)
+          if ((c.busy ? c.progress : null) case final p?)
             Flexible(
               child: Text(
                 l.task(

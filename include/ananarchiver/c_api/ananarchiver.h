@@ -409,13 +409,18 @@ AA_API void AA_CALL aa_entry_batch_release(const aa_entry_batch* batch) AA_NOEXC
 AA_API void AA_CALL aa_capability_batch_release(const aa_capability_batch* batch) AA_NOEXCEPT;
 
 #define AA_FEATURE_DESKTOP_EXPORT (1ULL << 6)
+#define AA_FEATURE_SINGLE_FILE_EXPORT (1ULL << 7)
 /* Additive ABI v1 desktop extension. These small filesystem controls must run
  * on the managed binding worker. Extraction remains an asynchronous task.
  * action: 1 create (path=private application exports parent), 2 collect direct
  * children, 3 hand off, 4 discard, 5 list retained roots, 6 drain cleanup errors, 7 initialize/list
  * durable store (path=parent). A handed-off root survives close/shutdown/restart. Explicit discard
  * asserts that the target has finished reading. Never discard on native drag-end alone. Four
- * durable slots, 256 top-level paths, 1 MiB output text. */
+ * durable slots, 256 top-level paths, 1 MiB output text.
+ * action 8 resolves the sole regular file within an owned root (path=root),
+ * including parent directories. Links are skipped; multiple/no files fail.
+ * Traversal is bounded to 10,000 nodes and depth 256. No archive path is joined
+ * by the caller. Like action 2, action 8 holds the root until discard/shutdown. */
 typedef struct aa_export_request {
     uint32_t struct_size;
     uint32_t action;

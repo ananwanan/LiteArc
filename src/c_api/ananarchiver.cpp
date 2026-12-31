@@ -11,7 +11,7 @@ aa_status AA_CALL aa_get_api_info(aa_api_info* info) noexcept {
              AA_ABI_VERSION,
              AA_FEATURE_OPEN | AA_FEATURE_EXTRACT | AA_FEATURE_COMPRESS |
                  AA_FEATURE_METADATA_STREAM | AA_FEATURE_ASYNC_CLEANUP | AA_FEATURE_BROWSER |
-                 AA_FEATURE_DESKTOP_EXPORT,
+                 AA_FEATURE_DESKTOP_EXPORT | AA_FEATURE_SINGLE_FILE_EXPORT,
              AA_MAX_BATCH_ENTRIES,
              AA_MAX_STRING_BYTES,
              2,

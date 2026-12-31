@@ -26,10 +26,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeArchive => 'Close archive';
 
   @override
-  String get homeTitle => 'Your archives, clearly arranged.';
+  String get homeTitle => 'Open an archive';
 
   @override
-  String get homeBody => 'Open an archive to browse its folders and files.';
+  String get homeBody => 'Browse, extract, or create archives.';
 
   @override
   String get archiveRoot => 'Archive root';
@@ -130,15 +130,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String operation(String value) {
     String _temp0 = intl.Intl.selectLogic(value, {
       'open': 'Opening archive',
-      'query': 'Querying folder',
+      'query': 'Loading folder',
       'page': 'Loading files',
       'folders': 'Loading folders',
-      'selection': 'Resolving selection',
+      'selection': 'Selecting files',
       'extractAll': 'Extracting all',
       'extractSelected': 'Extracting selection',
       'compress': 'Creating archive',
-      'export': 'Preparing desktop files',
-      'probe': 'Detecting dropped file',
+      'export': 'Preparing files',
+      'probe': 'Checking file type',
       'other': 'Archive task',
     });
     return '$_temp0';
@@ -186,7 +186,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get components => 'Components and build';
+  String get components => 'Open-source components and licenses';
 
   @override
   String get licenses => 'Licenses';
@@ -323,8 +323,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportRetention =>
-      'Desktop targets may read files after a drag or after LiteArc exits. Handed-off output stays in these private folders across restarts. Release only after all target copies have finished. Four exports / 512 MiB each; prepared output expires after ten minutes before handoff.';
+      'Files opened in another application or shared by drag and drop are kept until you release them. Close those files and wait for all copies to finish before cleaning up. Up to four temporary exports, 512 MB each, can be retained.';
 
   @override
-  String get releaseExports => 'All target copies finished: release files';
+  String get releaseExports => 'Release files after use';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get back => 'Back (Alt+Left)';
+
+  @override
+  String get forward => 'Forward (Alt+Right)';
 }

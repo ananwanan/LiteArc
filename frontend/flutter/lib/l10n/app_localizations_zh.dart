@@ -17,22 +17,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTitle => '轻匣';
 
   @override
-  String get home => '主页';
+  String get home => '首页';
 
   @override
-  String get openArchive => '打开归档';
+  String get openArchive => '打开压缩包';
 
   @override
-  String get closeArchive => '关闭归档';
+  String get closeArchive => '关闭压缩包';
 
   @override
-  String get homeTitle => '归档文件，清晰有序。';
+  String get homeTitle => '打开压缩包';
 
   @override
-  String get homeBody => '打开一个归档，浏览其中的文件夹与文件。';
+  String get homeBody => '浏览、解压文件，或创建新的压缩包。';
 
   @override
-  String get archiveRoot => '归档根目录';
+  String get archiveRoot => '压缩包根目录';
 
   @override
   String get up => '返回上级';
@@ -56,7 +56,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get empty => '此文件夹中没有项目';
 
   @override
-  String get selectAll => '全选当前查询';
+  String get selectAll => '全选';
 
   @override
   String get cancel => '取消';
@@ -128,17 +128,17 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String operation(String value) {
     String _temp0 = intl.Intl.selectLogic(value, {
-      'open': '打开归档',
-      'query': '查询目录',
+      'open': '打开压缩包',
+      'query': '加载目录',
       'page': '加载文件',
       'folders': '加载文件夹',
-      'selection': '解析选择',
+      'selection': '选择文件',
       'extractAll': '解压全部',
       'extractSelected': '解压选中',
-      'compress': '创建归档',
-      'export': '准备拖出文件',
-      'probe': '检测拖入文件',
-      'other': '归档任务',
+      'compress': '创建压缩包',
+      'export': '准备文件',
+      'probe': '识别文件类型',
+      'other': '文件任务',
     });
     return '$_temp0';
   }
@@ -162,30 +162,30 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(value, {
       'e1': '找不到文件。',
       'e2': '没有访问权限。',
-      'e3': '不支持的归档格式。',
+      'e3': '不支持的压缩包格式。',
       'e4': '不支持的压缩方法。',
       'e5': '不支持此操作。',
-      'e6': '归档无效。',
-      'e7': '归档已损坏。',
+      'e6': '压缩包无效。',
+      'e7': '压缩包已损坏。',
       'e8': '密码错误。',
-      'e9': '此归档需要密码。',
+      'e9': '此压缩包需要密码。',
       'e10': '磁盘空间不足。',
       'e11': '输出已存在。',
       'e12': '操作已取消。',
       'e13': '清理失败。',
       'e14': '已达到资源上限。',
       'e15': '路径编码无效。',
-      'e16': '归档路径不安全。',
+      'e16': '压缩包路径不安全。',
       'e17': '发生输入输出错误。',
-      'e18': '归档后端报告警告。',
-      'e19': '归档后端报告错误。',
+      'e18': '压缩包后端报告警告。',
+      'e19': '压缩包后端报告错误。',
       'other': '请求失败，请查看详情。',
     });
     return '$_temp0';
   }
 
   @override
-  String get components => '开源组件与构建';
+  String get components => '开源组件与许可';
 
   @override
   String get licenses => '许可证';
@@ -197,13 +197,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modifiedBuild => '含未提交修改';
 
   @override
-  String get createArchive => '创建归档';
+  String get createArchive => '新建压缩包';
 
   @override
   String get extractAll => '解压全部';
 
   @override
-  String get extractSelected => '解压选中';
+  String get extractSelected => '解压选中文件';
 
   @override
   String get extract => '解压';
@@ -215,7 +215,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get overwrite => '目标文件已存在时';
 
   @override
-  String get applyToAll => '应用于本任务全部冲突';
+  String get applyToAll => '应用到所有冲突';
 
   @override
   String get conflictTitle => '目标文件已存在';
@@ -233,33 +233,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addFolder => '添加文件夹';
 
   @override
-  String get clearInputs => '清空输入';
+  String get clearInputs => '清空列表';
 
   @override
   String get inputLimit => '最多允许 4,096 个输入路径。';
 
   @override
   String inputCount(int count) {
-    return '$count 个输入路径';
+    return '$count 个文件或文件夹';
   }
 
   @override
-  String get formatMethod => '格式 / 方法';
+  String get formatMethod => '压缩格式 / 方法';
 
   @override
-  String get level => '压缩等级';
+  String get level => '压缩级别';
 
   @override
   String get preservePermissions => '保留权限';
 
   @override
-  String get preserveTimestamps => '保留时间戳';
+  String get preserveTimestamps => '保留修改时间';
 
   @override
-  String get chooseOutput => '选择输出位置';
+  String get chooseOutput => '保存位置';
 
   @override
-  String get replaceArchive => '创建成功后替换已有归档';
+  String get replaceArchive => '创建成功后替换已有压缩包';
 
   @override
   String overwritePolicy(String value) {
@@ -300,7 +300,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearHistory => '清空记录';
 
   @override
-  String get recentArchives => '最近归档';
+  String get recentArchives => '最近打开';
 
   @override
   String get removeRecent => '移除此记录';
@@ -309,20 +309,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsProblem => '设置读取或保存失败，原数据已保留。请查看详情。';
 
   @override
-  String get prepareDrag => '准备选中项以拖出';
+  String get prepareDrag => '准备拖出';
 
   @override
-  String get dragReady => '拖动已准备的文件';
+  String get dragReady => '拖动文件到目标位置';
 
   @override
-  String get exportFiles => '临时导出';
+  String get exportFiles => '临时文件';
 
   @override
   String get exportRetention =>
-      '目标程序可能在拖放结束或轻匣退出后继续读取。交给系统的文件会跨启动保留在下列私有目录。请在所有目标复制完成后释放。最多四份导出，每份 512 MiB；准备后尚未交给系统的输出十分钟后过期。';
+      '使用默认应用打开或拖出的文件会暂时保留。请关闭这些文件，并等待所有复制完成后再清理。最多保留四份临时文件，每份不超过 512 MB。';
 
   @override
-  String get releaseExports => '所有目标复制已完成：释放文件';
+  String get releaseExports => '使用完毕，清理文件';
+
+  @override
+  String get settings => '设置';
+
+  @override
+  String get back => '后退 (Alt+←)';
+
+  @override
+  String get forward => '前进 (Alt+→)';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -333,22 +342,22 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get appTitle => '轻匣';
 
   @override
-  String get home => '主页';
+  String get home => '首页';
 
   @override
-  String get openArchive => '打开归档';
+  String get openArchive => '打开压缩包';
 
   @override
-  String get closeArchive => '关闭归档';
+  String get closeArchive => '关闭压缩包';
 
   @override
-  String get homeTitle => '归档文件，清晰有序。';
+  String get homeTitle => '打开压缩包';
 
   @override
-  String get homeBody => '打开一个归档，浏览其中的文件夹与文件。';
+  String get homeBody => '浏览、解压文件，或创建新的压缩包。';
 
   @override
-  String get archiveRoot => '归档根目录';
+  String get archiveRoot => '压缩包根目录';
 
   @override
   String get up => '返回上级';
@@ -372,7 +381,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get empty => '此文件夹中没有项目';
 
   @override
-  String get selectAll => '全选当前查询';
+  String get selectAll => '全选';
 
   @override
   String get cancel => '取消';
@@ -444,17 +453,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String operation(String value) {
     String _temp0 = intl.Intl.selectLogic(value, {
-      'open': '打开归档',
-      'query': '查询目录',
+      'open': '打开压缩包',
+      'query': '加载目录',
       'page': '加载文件',
       'folders': '加载文件夹',
-      'selection': '解析选择',
+      'selection': '选择文件',
       'extractAll': '解压全部',
       'extractSelected': '解压选中',
-      'compress': '创建归档',
-      'export': '准备拖出文件',
-      'probe': '检测拖入文件',
-      'other': '归档任务',
+      'compress': '创建压缩包',
+      'export': '准备文件',
+      'probe': '识别文件类型',
+      'other': '文件任务',
     });
     return '$_temp0';
   }
@@ -478,30 +487,30 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
     String _temp0 = intl.Intl.selectLogic(value, {
       'e1': '找不到文件。',
       'e2': '没有访问权限。',
-      'e3': '不支持的归档格式。',
+      'e3': '不支持的压缩包格式。',
       'e4': '不支持的压缩方法。',
       'e5': '不支持此操作。',
-      'e6': '归档无效。',
-      'e7': '归档已损坏。',
+      'e6': '压缩包无效。',
+      'e7': '压缩包已损坏。',
       'e8': '密码错误。',
-      'e9': '此归档需要密码。',
+      'e9': '此压缩包需要密码。',
       'e10': '磁盘空间不足。',
       'e11': '输出已存在。',
       'e12': '操作已取消。',
       'e13': '清理失败。',
       'e14': '已达到资源上限。',
       'e15': '路径编码无效。',
-      'e16': '归档路径不安全。',
+      'e16': '压缩包路径不安全。',
       'e17': '发生输入输出错误。',
-      'e18': '归档后端报告警告。',
-      'e19': '归档后端报告错误。',
+      'e18': '压缩包后端报告警告。',
+      'e19': '压缩包后端报告错误。',
       'other': '请求失败，请查看详情。',
     });
     return '$_temp0';
   }
 
   @override
-  String get components => '开源组件与构建';
+  String get components => '开源组件与许可';
 
   @override
   String get licenses => '许可证';
@@ -513,13 +522,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get modifiedBuild => '含未提交修改';
 
   @override
-  String get createArchive => '创建归档';
+  String get createArchive => '新建压缩包';
 
   @override
   String get extractAll => '解压全部';
 
   @override
-  String get extractSelected => '解压选中';
+  String get extractSelected => '解压选中文件';
 
   @override
   String get extract => '解压';
@@ -531,7 +540,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get overwrite => '目标文件已存在时';
 
   @override
-  String get applyToAll => '应用于本任务全部冲突';
+  String get applyToAll => '应用到所有冲突';
 
   @override
   String get conflictTitle => '目标文件已存在';
@@ -549,33 +558,33 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get addFolder => '添加文件夹';
 
   @override
-  String get clearInputs => '清空输入';
+  String get clearInputs => '清空列表';
 
   @override
   String get inputLimit => '最多允许 4,096 个输入路径。';
 
   @override
   String inputCount(int count) {
-    return '$count 个输入路径';
+    return '$count 个文件或文件夹';
   }
 
   @override
-  String get formatMethod => '格式 / 方法';
+  String get formatMethod => '压缩格式 / 方法';
 
   @override
-  String get level => '压缩等级';
+  String get level => '压缩级别';
 
   @override
   String get preservePermissions => '保留权限';
 
   @override
-  String get preserveTimestamps => '保留时间戳';
+  String get preserveTimestamps => '保留修改时间';
 
   @override
-  String get chooseOutput => '选择输出位置';
+  String get chooseOutput => '保存位置';
 
   @override
-  String get replaceArchive => '创建成功后替换已有归档';
+  String get replaceArchive => '创建成功后替换已有压缩包';
 
   @override
   String overwritePolicy(String value) {
@@ -616,7 +625,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get clearHistory => '清空记录';
 
   @override
-  String get recentArchives => '最近归档';
+  String get recentArchives => '最近打开';
 
   @override
   String get removeRecent => '移除此记录';
@@ -625,18 +634,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsProblem => '设置读取或保存失败，原数据已保留。请查看详情。';
 
   @override
-  String get prepareDrag => '准备选中项以拖出';
+  String get prepareDrag => '准备拖出';
 
   @override
-  String get dragReady => '拖动已准备的文件';
+  String get dragReady => '拖动文件到目标位置';
 
   @override
-  String get exportFiles => '临时导出';
+  String get exportFiles => '临时文件';
 
   @override
   String get exportRetention =>
-      '目标程序可能在拖放结束或轻匣退出后继续读取。交给系统的文件会跨启动保留在下列私有目录。请在所有目标复制完成后释放。最多四份导出，每份 512 MiB；准备后尚未交给系统的输出十分钟后过期。';
+      '使用默认应用打开或拖出的文件会暂时保留。请关闭这些文件，并等待所有复制完成后再清理。最多保留四份临时文件，每份不超过 512 MB。';
 
   @override
-  String get releaseExports => '所有目标复制已完成：释放文件';
+  String get releaseExports => '使用完毕，清理文件';
+
+  @override
+  String get settings => '设置';
+
+  @override
+  String get back => '后退 (Alt+←)';
+
+  @override
+  String get forward => '前进 (Alt+→)';
 }

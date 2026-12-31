@@ -2138,6 +2138,8 @@ screen readers where practical
 
 # 69. Settings
 
+语言与主题统一放在“设置”菜单内，不在主工具栏并列放置独立设置图标。
+
 Settings 属于 Application/Frontend 层。
 
 例如：
@@ -2231,6 +2233,9 @@ elapsed time
 ---
 
 # 73. File Size Formatting
+
+文件列表使用 B / KB / MB / GB（更大时继续 TB / PB / EB），按 1024 换算，
+最多两位小数并遵循界面语言的数值格式。未知大小和目录显示“—”。
 
 Core 返回：
 
@@ -2333,6 +2338,11 @@ consistent stroke
 ---
 
 # 77. Drag and Drop
+
+归档文件列表的双击与 Enter：目录进入下一级；普通文件经原生单项安全导出后按
+内容识别，嵌套归档继续在轻匣中浏览，其他文件交给系统默认应用。不能依赖扩展名
+或在 Dart 中拼接归档路径。会话内前进/后退覆盖目录与嵌套归档，并支持鼠标侧键、
+Alt+Left/Right。临时嵌套归档不加入持久化最近记录；导出资源预算与清理规则仍适用。
 
 未来支持：
 

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:litearc_binding/litearc_binding.dart';
 
@@ -12,6 +14,8 @@ import '../widgets/operation_panel.dart';
 import '../widgets/create_archive_dialog.dart';
 import '../controllers/settings_controller.dart';
 import '../controllers/desktop_controller.dart';
+import '../controllers/entry_open_controller.dart';
+import '../platform/settings_store.dart';
 import '../widgets/desktop_transfer.dart';
 import '../widgets/browser_toolbar.dart';
 import '../widgets/browser_navigation.dart';
@@ -43,10 +47,19 @@ class BrowserPageView extends StatefulWidget {
 
 class _BrowserPageViewState extends State<BrowserPageView> {
   ExportController? export;
+  late final EntryOpenController entryOpen;
   bool dropping = false;
   @override
   void initState() {
     super.initState();
+    entryOpen = EntryOpenController(
+      widget.controller,
+      widget.platform,
+      path.join(
+        widget.settings?.store.directory ?? SettingsStore.system().directory,
+        'exports',
+      ),
+    );
     if (widget.settings case final settings?) {
       export = ExportController(
         widget.controller,
@@ -168,6 +181,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
     search.dispose();
     searchFocus.dispose();
     export?.dispose();
+    entryOpen.dispose();
     super.dispose();
   }
 
@@ -180,95 +194,111 @@ class _BrowserPageViewState extends State<BrowserPageView> {
       open: open,
       create: create,
       extract: extract,
-      child: Focus(
-        autofocus: true,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([
-            c,
-            c.operations,
-            ?widget.settings,
-            ?export,
-          ]),
-          builder: (context, _) {
-            if (search.text != c.search) {
-              search.value = TextEditingValue(
-                text: c.search,
-                selection: TextSelection.collapsed(offset: c.search.length),
-              );
-            }
-            final colors = Theme.of(context).colorScheme;
-            final content = Scaffold(
-              body: SafeArea(
-                child: Column(
-                  children: [
-                    BrowserHeader(
-                      controller: c,
-                      hasExports: export != null,
-                      open: open,
-                      retainedExports: retainedExports,
-                      onLocale: widget.onLocale,
-                      onTheme: widget.onTheme,
-                    ),
-                    BrowserOperationBar(
-                      controller: c,
-                      export: export,
-                      create: create,
-                      extract: extract,
-                    ),
-                    if (!c.isHome)
-                      BrowserNavigation(
+      child: Listener(
+        onPointerDown: (event) {
+          if (ModalRoute.of(context)?.isCurrent != true) return;
+          if (event.buttons & kBackMouseButton != 0) {
+            unawaited(c.back());
+          } else if (event.buttons & kForwardMouseButton != 0) {
+            unawaited(c.forward());
+          }
+        },
+        child: Focus(
+          autofocus: true,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([
+              c,
+              c.operations,
+              ?widget.settings,
+              ?export,
+              entryOpen,
+            ]),
+            builder: (context, _) {
+              if (search.text != c.search) {
+                search.value = TextEditingValue(
+                  text: c.search,
+                  selection: TextSelection.collapsed(offset: c.search.length),
+                );
+              }
+              final colors = Theme.of(context).colorScheme;
+              final content = Scaffold(
+                body: SafeArea(
+                  child: Column(
+                    children: [
+                      BrowserHeader(
                         controller: c,
-                        search: search,
-                        searchFocus: searchFocus,
+                        hasExports: export != null,
+                        open: open,
+                        retainedExports: retainedExports,
+                        onLocale: widget.onLocale,
+                        onTheme: widget.onTheme,
                       ),
-                    if (c.error case final failure?)
-                      BrowserErrorBanner(failure: failure),
-                    if (c.busy) const LinearProgressIndicator(minHeight: 2),
-                    if (widget.settings?.error case final error?)
-                      BrowserSettingsBanner(error: error),
-                    Expanded(
-                      child: c.isHome
-                          ? BrowserHome(
-                              controller: c,
-                              preferences: widget.settings,
-                              open: open,
-                            )
-                          : Row(
-                              children: [
-                                SizedBox(width: 220, child: FolderTree(c)),
-                                VerticalDivider(
-                                  width: 1,
-                                  color: colors.outlineVariant,
-                                ),
-                                Expanded(child: ArchiveList(c)),
-                              ],
-                            ),
-                    ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                      BrowserOperationBar(
+                        controller: c,
+                        export: export,
+                        create: create,
+                        extract: extract,
                       ),
-                      child: SingleChildScrollView(
-                        child: OperationPanel(c.operations),
+                      if (!c.isHome)
+                        BrowserNavigation(
+                          controller: c,
+                          search: search,
+                          searchFocus: searchFocus,
+                        ),
+                      if (c.error case final failure?)
+                        BrowserErrorBanner(failure: failure),
+                      if (c.busy) const LinearProgressIndicator(minHeight: 2),
+                      if (widget.settings?.error case final error?)
+                        BrowserSettingsBanner(error: error),
+                      Expanded(
+                        child: c.isHome
+                            ? BrowserHome(
+                                controller: c,
+                                preferences: widget.settings,
+                                open: open,
+                              )
+                            : Row(
+                                children: [
+                                  SizedBox(width: 220, child: FolderTree(c)),
+                                  VerticalDivider(
+                                    width: 1,
+                                    color: colors.outlineVariant,
+                                  ),
+                                  Expanded(
+                                    child: ArchiveList(
+                                      c,
+                                      onOpen: (index) => entryOpen.open(index),
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-                    ),
-                    BrowserStatusBar(controller: c),
-                  ],
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                        ),
+                        child: SingleChildScrollView(
+                          child: OperationPanel(c.operations),
+                        ),
+                      ),
+                      BrowserStatusBar(controller: c),
+                    ],
+                  ),
                 ),
-              ),
-            );
-            return widget.platform is DesktopEvents
-                ? SystemFileDrop(
-                    enabled:
-                        !dropping &&
-                        !c.operations.busy &&
-                        !c.operations.waitingForPassword,
-                    onFiles: drop,
-                    onError: c.operations.reportFailure,
-                    child: content,
-                  )
-                : content;
-          },
+              );
+              return widget.platform is DesktopEvents
+                  ? SystemFileDrop(
+                      enabled:
+                          !dropping &&
+                          !c.operations.busy &&
+                          !c.operations.waitingForPassword,
+                      onFiles: drop,
+                      onError: c.operations.reportFailure,
+                      child: content,
+                    )
+                  : content;
+            },
+          ),
         ),
       ),
     );

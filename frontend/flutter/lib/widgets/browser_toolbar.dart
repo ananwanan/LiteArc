@@ -30,19 +30,19 @@ class BrowserHeader extends StatelessWidget {
     final c = controller;
     final colors = Theme.of(context).colorScheme;
     return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       color: colors.surfaceContainerLow,
       child: Row(
         children: [
           Image.asset(
             'assets/branding/ananarchiver.png',
-            width: 34,
-            height: 34,
+            width: 28,
+            height: 28,
           ),
           const SizedBox(width: 10),
-          Text(l.appTitle, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(width: 28),
+          Text(l.appTitle, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(width: 20),
           FilledButton.tonalIcon(
             onPressed: open,
             icon: const AppIcon('open'),
@@ -71,30 +71,49 @@ class BrowserHeader extends StatelessWidget {
             onPressed: () => showBuildDetails(context),
             icon: const Icon(Icons.info_outline, size: 21),
           ),
-          PopupMenuButton<Locale>(
-            tooltip: l.language,
-            onSelected: (v) => onLocale(v.languageCode == 'system' ? null : v),
-            icon: const Icon(Icons.language, size: 21),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: const Locale('system'),
-                child: Text(l.system),
+          MenuAnchor(
+            builder: (context, menu, child) => TextButton.icon(
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              icon: const Icon(Icons.settings_outlined, size: 20),
+              label: Text(l.settings),
+            ),
+            menuChildren: [
+              SubmenuButton(
+                leadingIcon: const Icon(Icons.language, size: 18),
+                menuChildren: [
+                  MenuItemButton(
+                    onPressed: () => onLocale(null),
+                    child: Text(l.system),
+                  ),
+                  MenuItemButton(
+                    onPressed: () => onLocale(const Locale('zh', 'CN')),
+                    child: const Text('简体中文'),
+                  ),
+                  MenuItemButton(
+                    onPressed: () => onLocale(const Locale('en')),
+                    child: const Text('English'),
+                  ),
+                ],
+                child: Text(l.language),
               ),
-              const PopupMenuItem(
-                value: Locale('zh', 'CN'),
-                child: Text('简体中文'),
+              SubmenuButton(
+                leadingIcon: const Icon(Icons.palette_outlined, size: 18),
+                menuChildren: [
+                  MenuItemButton(
+                    onPressed: () => onTheme(ThemeMode.system),
+                    child: Text(l.system),
+                  ),
+                  MenuItemButton(
+                    onPressed: () => onTheme(ThemeMode.light),
+                    child: Text(l.light),
+                  ),
+                  MenuItemButton(
+                    onPressed: () => onTheme(ThemeMode.dark),
+                    child: Text(l.dark),
+                  ),
+                ],
+                child: Text(l.theme),
               ),
-              const PopupMenuItem(value: Locale('en'), child: Text('English')),
-            ],
-          ),
-          PopupMenuButton<ThemeMode>(
-            tooltip: l.theme,
-            onSelected: onTheme,
-            icon: const Icon(Icons.brightness_6_outlined, size: 21),
-            itemBuilder: (_) => [
-              PopupMenuItem(value: ThemeMode.system, child: Text(l.system)),
-              PopupMenuItem(value: ThemeMode.light, child: Text(l.light)),
-              PopupMenuItem(value: ThemeMode.dark, child: Text(l.dark)),
             ],
           ),
         ],
@@ -119,22 +138,12 @@ class BrowserOperationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final c = controller;
-    return Padding(
+    return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Wrap(
         spacing: 8,
         children: [
-          if (export case final e?) ...[
-            TextButton.icon(
-              onPressed:
-                  c.canExtractSelected && !c.operations.busy && !e.preparing
-                  ? e.prepare
-                  : null,
-              icon: const Icon(Icons.drive_folder_upload_outlined, size: 20),
-              label: Text(l.prepareDrag),
-            ),
-            if (e.paths.isNotEmpty) ExportDragHandle(e),
-          ],
           TextButton.icon(
             onPressed: c.operations.busy || c.operations.waitingForPassword
                 ? null
@@ -162,6 +171,17 @@ class BrowserOperationBar extends StatelessWidget {
                 : () => extract(false),
             child: Text(l.extractSelected),
           ),
+          if (export case final e?) ...[
+            TextButton.icon(
+              onPressed:
+                  c.canExtractSelected && !c.operations.busy && !e.preparing
+                  ? e.prepare
+                  : null,
+              icon: const Icon(Icons.drive_folder_upload_outlined, size: 20),
+              label: Text(l.prepareDrag),
+            ),
+            if (e.paths.isNotEmpty) ExportDragHandle(e),
+          ],
         ],
       ),
     );

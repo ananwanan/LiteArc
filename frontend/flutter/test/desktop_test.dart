@@ -150,7 +150,7 @@ void main() {
       );
       await tester.tap(find.byTooltip('Temporary exports'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('All target copies finished: release files'));
+      await tester.tap(find.text('Release files after use'));
       await tester.pumpAndSettle();
       expect(c.operations.error?.code, 17);
       expect(tester.takeException(), isNull);

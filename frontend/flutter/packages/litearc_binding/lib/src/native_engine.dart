@@ -15,6 +15,7 @@ class NativeEngine {
       final info = a<aa_api_info>();
       info.ref.struct_size = sizeOf<aa_api_info>();
       check(api.aa_get_api_info(info), nullptr);
+      singleFileExport = info.ref.features & AA_FEATURE_SINGLE_FILE_EXPORT != 0;
       if (info.ref.abi_version != AA_ABI_VERSION ||
           info.ref.features & AA_FEATURE_BROWSER == 0 ||
           info.ref.features & AA_FEATURE_DESKTOP_EXPORT == 0 ||
@@ -35,6 +36,7 @@ class NativeEngine {
     });
   }
   final LiteArcNative api;
+  bool singleFileExport = false;
   late final Pointer<aa_engine> engine;
   int archive = 0, query = 0, task = 0;
 
@@ -260,6 +262,13 @@ class NativeEngine {
   });
 
   BrowserPage exportControl(Map<String, Object?> args) => using((a) {
+    if (args['action'] == 8 && !singleFileExport) {
+      throw const BrowserFailure(
+        AA_ABI_MISMATCH,
+        5,
+        'Opening archive entries requires a matching native library',
+      );
+    }
     final r = a<aa_export_request>();
     r.ref.struct_size = sizeOf<aa_export_request>();
     r.ref.action = args['action'] as int;

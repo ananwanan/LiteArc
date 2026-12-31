@@ -20,7 +20,12 @@ abstract interface class DesktopEvents {
   Future<void> dispose();
 }
 
-class SystemDesktopAdapter implements DesktopAdapter, DesktopEvents {
+abstract interface class DesktopFileOpener {
+  Future<void> openFile(String path);
+}
+
+class SystemDesktopAdapter
+    implements DesktopAdapter, DesktopEvents, DesktopFileOpener {
   SystemDesktopAdapter() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'openFiles' && call.arguments is List) {
@@ -29,6 +34,9 @@ class SystemDesktopAdapter implements DesktopAdapter, DesktopEvents {
     });
   }
   final _channel = const MethodChannel('litearc/window');
+  @override
+  Future<void> openFile(String path) =>
+      _channel.invokeMethod<void>('openFile', path);
   final _open = StreamController<List<String>>.broadcast();
   bool _disposed = false;
   @override

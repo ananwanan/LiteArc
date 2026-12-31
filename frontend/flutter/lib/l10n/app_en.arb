@@ -3,8 +3,8 @@
   "home": "Home",
   "openArchive": "Open archive",
   "closeArchive": "Close archive",
-  "homeTitle": "Your archives, clearly arranged.",
-  "homeBody": "Open an archive to browse its folders and files.",
+  "homeTitle": "Open an archive",
+  "homeBody": "Browse, extract, or create archives.",
   "archiveRoot": "Archive root",
   "up": "Up one level",
   "name": "Name",
@@ -61,7 +61,7 @@
       }
     }
   },
-  "operation": "{value, select, open{Opening archive} query{Querying folder} page{Loading files} folders{Loading folders} selection{Resolving selection} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing desktop files} probe{Detecting dropped file} other{Archive task}}",
+  "operation": "{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} other{Archive task}}",
   "@operation": {
     "placeholders": {
       "value": {
@@ -86,7 +86,7 @@
     }
   },
   "@@locale": "en",
-  "components": "Components and build",
+  "components": "Open-source components and licenses",
   "licenses": "Licenses",
   "unavailable": "Unavailable",
   "modifiedBuild": "modified build",
@@ -160,6 +160,9 @@
   "prepareDrag": "Prepare selected files for dragging",
   "dragReady": "Drag prepared files",
   "exportFiles": "Temporary exports",
-  "exportRetention": "Desktop targets may read files after a drag or after LiteArc exits. Handed-off output stays in these private folders across restarts. Release only after all target copies have finished. Four exports / 512 MiB each; prepared output expires after ten minutes before handoff.",
-  "releaseExports": "All target copies finished: release files"
+  "exportRetention": "Files opened in another application or shared by drag and drop are kept until you release them. Close those files and wait for all copies to finish before cleaning up. Up to four temporary exports, 512 MB each, can be retained.",
+  "releaseExports": "Release files after use",
+  "settings": "Settings",
+  "back": "Back (Alt+Left)",
+  "forward": "Forward (Alt+Right)"
 }

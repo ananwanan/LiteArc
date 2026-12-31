@@ -6,6 +6,13 @@ import 'package:litearc_binding/litearc_binding.dart';
 import 'operation_controller.dart';
 import 'task_history_controller.dart';
 
+typedef BrowserLocation = ({
+  String path,
+  String label,
+  String folder,
+  bool temporary,
+});
+
 class RowSelection {
   final List<(int, int)> ranges = []; // half-open query positions, at most 4096
   int get count => ranges.fold(0, (n, r) => n + r.$2 - r.$1);
@@ -78,6 +85,63 @@ class BrowserController extends ChangeNotifier {
       indexBytes = 0;
   int sort = 0, selectionHandle = 0, _selectionVersion = 0, _anchor = 0;
   String? path;
+  String? archiveLabel;
+  bool temporaryArchive = false;
+  final _back = <BrowserLocation>[];
+  final _forward = <BrowserLocation>[];
+  bool _travelling = false;
+  int _openVersion = 0;
+  BrowserLocation? get _location => path == null
+      ? null
+      : (
+          path: path!,
+          label: archiveLabel ?? path!,
+          folder: folder,
+          temporary: temporaryArchive,
+        );
+  bool get canBack => !busy && !_travelling && _back.isNotEmpty;
+  bool get canForward => !busy && !_travelling && _forward.isNotEmpty;
+  Set<String> get navigationPaths => {
+    ?path,
+    ..._back.map((v) => v.path),
+    ..._forward.map((v) => v.path),
+  };
+  void _rememberLocation() {
+    if (_travelling) return;
+    if (_location case final location?) {
+      _back.add(location);
+      if (_back.length > 64) _back.removeAt(0);
+    }
+    _forward.clear();
+  }
+
+  Future<void> back() => _travel(_back, _forward);
+  Future<void> forward() => _travel(_forward, _back);
+  Future<void> _travel(
+    List<BrowserLocation> from,
+    List<BrowserLocation> to,
+  ) async {
+    if (busy || _travelling || from.isEmpty) return;
+    final next = from.removeLast();
+    if (_location case final current?) to.add(current);
+    _travelling = true;
+    try {
+      if (path == next.path) {
+        await navigate(next.folder);
+      } else {
+        await open(
+          next.path,
+          label: next.label,
+          temporary: next.temporary,
+          initialFolder: next.folder,
+        );
+      }
+    } finally {
+      _travelling = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   String folder = '', search = '', treeRoot = '';
   bool descending = false, busy = false, _disposed = false, _paging = false;
   BrowserFailure? error;
@@ -109,15 +173,24 @@ class BrowserController extends ChangeNotifier {
     }
   }
 
-  Future<void> open(String source) async {
+  Future<void> open(
+    String source, {
+    String? label,
+    bool temporary = false,
+    String initialFolder = '',
+  }) async {
     if (_disposed) return;
+    final opening = ++_openVersion;
     await operations.cancel();
-    if (_disposed) return;
+    if (_disposed || opening != _openVersion) return;
+    _rememberLocation();
     _searchTimer?.cancel();
     _resetView();
     final token = generation;
     path = source;
-    folder = '';
+    archiveLabel = label ?? source.split(RegExp(r'[/\\]')).last;
+    temporaryArchive = temporary;
+    folder = initialFolder;
     search = '';
     archive = 0;
     entries = 0;
@@ -152,7 +225,7 @@ class BrowserController extends ChangeNotifier {
       archive = r.archive;
       entries = r.entryCount;
       indexBytes = r.indexBytes;
-      onOpened?.call(source);
+      if (!temporary) onOpened?.call(source);
       await refresh();
       if (!_disposed && archive != 0) unawaited(loadFolders(''));
     } catch (e) {
@@ -195,6 +268,8 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> navigate(String next) async {
+    if (_disposed || archive == 0 || (next == folder && search.isEmpty)) return;
+    _rememberLocation();
     _searchTimer?.cancel();
     folder = next;
     search = '';
@@ -369,6 +444,31 @@ class BrowserController extends ChangeNotifier {
     _submitSelection();
   }
 
+  Future<int> selectForOpen(int index) async {
+    if (_disposed || busy || query == 0 || rowAt(index) == null) return 0;
+    _selectionTimer?.cancel();
+    final version = ++_selectionVersion;
+    final token = generation;
+    selection.replace(index, index + 1);
+    selectionHandle = 0;
+    notifyListeners();
+    final result = await transport.request('select', {
+      'query': query,
+      'all': false,
+      'ranges': [
+        [index, 1],
+      ],
+    });
+    if (!_valid(token) ||
+        version != _selectionVersion ||
+        result.query != query) {
+      return 0;
+    }
+    selectionHandle = result.selection;
+    notifyListeners();
+    return selectionHandle;
+  }
+
   void _submitSelection() {
     selectionHandle = 0;
     final version = ++_selectionVersion;
@@ -425,11 +525,16 @@ class BrowserController extends ChangeNotifier {
 
   Future<void> closeArchive() async {
     if (_disposed) return;
+    _openVersion++;
     await operations.cancel();
     if (_disposed) return;
     _searchTimer?.cancel();
     _resetView();
     path = null;
+    archiveLabel = null;
+    temporaryArchive = false;
+    _back.clear();
+    _forward.clear();
     archive = 0;
     entries = 0;
     folder = '';

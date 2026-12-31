@@ -23,24 +23,45 @@ class BrowserNavigation extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
+            tooltip: l.back,
+            onPressed: c.canBack ? c.back : null,
+            icon: const Icon(Icons.arrow_back, size: 19),
+          ),
+          IconButton(
+            tooltip: l.forward,
+            onPressed: c.canForward ? c.forward : null,
+            icon: const Icon(Icons.arrow_forward, size: 19),
+          ),
+          IconButton(
             tooltip: l.archiveRoot,
-            onPressed: () => c.navigate(''),
+            onPressed: c.busy || c.folder.isEmpty ? null : () => c.navigate(''),
             icon: const AppIcon('home'),
           ),
           IconButton(
             tooltip: l.up,
-            onPressed: c.folder.isEmpty ? null : c.up,
+            onPressed: c.busy || c.folder.isEmpty ? null : c.up,
             icon: const Icon(Icons.arrow_upward, size: 19),
           ),
           Expanded(
-            child: SelectableText(
-              '${c.path?.split(RegExp(r'[/\\]')).last} / ${c.folder}',
-              maxLines: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+              child: Text(
+                '${c.archiveLabel}${c.folder.isEmpty ? '' : ' / ${c.folder}'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
           const SizedBox(width: 16),
           SizedBox(
-            width: 220,
+            width: MediaQuery.sizeOf(context).width < 900 ? 160 : 240,
             child: TextField(
               controller: search,
               focusNode: searchFocus,

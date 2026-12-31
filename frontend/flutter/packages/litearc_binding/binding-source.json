@@ -1,8 +1,8 @@
 {
   "header": "include/ananarchiver/c_api/ananarchiver.h",
-  "sha256": "55c413c19e41fa3b4bc65e48d503e6bf04235f7f2b5d697ea2c237df5cb64209",
+  "sha256": "b4e9c386700831c104639c7b013bec044124979a79ad101ef02b0cbb9a56f5c9",
   "generator": "ffigen (version recorded in package pubspec.lock)",
-  "dart": "3.13.7 (stable) (Thu Oct 22 14:28:57 2026 -0700) on \"windows_x64\"",
+  "dart": "3.14.4 (stable) (Tue Dec 15 00:00:34 2026 -0800) on \"windows_x64\"",
   "abi": 1,
   "scope": "All aa_* functions/structs and AA_* constants; native C alignment"
 }

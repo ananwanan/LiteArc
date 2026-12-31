@@ -49,6 +49,25 @@ static void window_method_call(FlMethodChannel*, FlMethodCall* call, gpointer us
             fl_value_get_bool(maximized))
             gtk_window_maximize(window);
         response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    } else if (g_strcmp0(method, "openFile") == 0 &&
+               fl_value_get_type(value) == FL_VALUE_TYPE_STRING) {
+        g_autoptr(GFile) file = g_file_new_for_path(fl_value_get_string(value));
+        g_autofree gchar* uri = g_file_get_uri(file);
+        g_object_ref(call);
+        g_app_info_launch_default_for_uri_async(
+            uri, nullptr, nullptr,
+            [](GObject*, GAsyncResult* result, gpointer data) {
+                auto* pending = FL_METHOD_CALL(data);
+                g_autoptr(GError) error = nullptr;
+                if (g_app_info_launch_default_for_uri_finish(result, &error))
+                    fl_method_call_respond_success(pending, nullptr, nullptr);
+                else
+                    fl_method_call_respond_error(pending, "open_file", error->message, nullptr,
+                                                 nullptr);
+                g_object_unref(pending);
+            },
+            call);
+        return;
     } else if (g_strcmp0(fl_method_call_get_name(call), "title") == 0 &&
                fl_value_get_type(value) == FL_VALUE_TYPE_STRING) {
         const gchar* title = fl_value_get_string(value);

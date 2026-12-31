@@ -404,10 +404,50 @@ void desktopExport() {
         exportControl(engine.handle, 4, output);
     }
 }
+
+void singleFileExport() {
+    TemporaryDirectory temp;
+    Engine engine;
+    const auto store = temp.path / "exports";
+    const auto source = temp.path / "nested.zip";
+    createFixture(source, FixtureFormat::Zip,
+                  {{"parent/子目录/document.txt", "selected payload"},
+                   {"parent/子目录/document.txt", "second payload"}});
+    auto browser = open(engine.handle, source);
+    query(engine.handle, browser, "parent/子目录");
+    const auto selection = select(engine.handle, browser, {{1, 1}});
+    auto created = exportControl(engine.handle, 1, store);
+    const auto root = pathFromUtf8(text(created->paths[0]));
+    const auto destination = pathToUtf8(root);
+    aa_extract_request request{};
+    request.struct_size = sizeof(request);
+    request.destination = input(destination);
+    aa_task_id task{};
+    check(aa_browser_export(engine.handle, browser.archive, browser.query, selection, &request,
+                            &task, nullptr) == AA_OK,
+          "submit nested file export");
+    check(wait(engine.handle, task)->state == AA_TASK_SUCCEEDED, "nested file export failed");
+    release(engine.handle, task);
+    auto file = exportControl(engine.handle, 8, root);
+    check(file->count == 1 && readFile(pathFromUtf8(text(file->paths[0]))) == "second payload",
+          "single-file output lost parent path or original duplicate identity");
+    // A link must never turn this query into a traversal of an external tree.
+    std::error_code linkError;
+    std::filesystem::create_directory_symlink(temp.path, root / "outside", linkError);
+    auto safe = exportControl(engine.handle, 8, root);
+    check(safe->count == 1, "single-file lookup followed a symbolic link");
+    std::ofstream(root / "extra.txt") << "ambiguous";
+    aa_export_request lookup{sizeof(lookup), 8, input(destination)};
+    const aa_export_result* rejected{};
+    check(aa_export_control(engine.handle, &lookup, &rejected, nullptr) != AA_OK && !rejected,
+          "ambiguous export accepted for system opening");
+    exportControl(engine.handle, 4, root);
+}
 } // namespace
 int main() {
     initializeFixtureLocale();
     Tests tests;
+    tests.run("single regular file export resolution and ambiguity", singleFileExport);
     tests.run("F5 native export selection, durable delayed reads, capacity and cleanup",
               desktopExport);
     tests.run("F2 bounded native browsing, Unicode, duplicate/directory selection, stale "
