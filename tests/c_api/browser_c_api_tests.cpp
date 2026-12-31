@@ -438,10 +438,89 @@ void singleFileExport() {
           "ambiguous export accepted for system opening");
     exportControl(engine.handle, 4, root);
 }
+void localDirectories() {
+    TemporaryDirectory temp;
+    Engine engine;
+    std::filesystem::create_directories(temp.path / pathFromUtf8("空目录🐈"));
+    std::ofstream(temp.path / pathFromUtf8("CAFÉ.txt")) << "abc";
+    std::filesystem::create_directories(temp.path / "nested");
+    std::ofstream(temp.path / "nested" / "invisible.txt") << "nested";
+    for (int i = 0; i < 300; ++i)
+        std::ofstream(temp.path / ("file-" + std::to_string(i))) << i;
+    const auto folder = pathToUtf8(temp.path);
+    aa_browser_query_request request{};
+    request.struct_size = sizeof(request);
+    request.folder = input(folder);
+    request.sort_column = 0;
+    aa_query_id id{};
+    aa_task_id task{};
+    check(aa_directory_query(engine.handle, &request, &id, &task, nullptr) == AA_OK,
+          "directory submit");
+    auto listing = result(engine.handle, task);
+    check(listing->archive == 0 && listing->selection == 0 && listing->count == 0 &&
+              listing->total_rows == 303,
+          "directory scan is not immediate or query is unbounded");
+    release(engine.handle, task);
+    aa_browser_page_request paging{sizeof(paging), 128, 0, id, 0, 1024, 0};
+    check(aa_directory_request_page(engine.handle, &paging, &task, nullptr) == AA_OK,
+          "directory page submit");
+    auto first = result(engine.handle, task);
+    release(engine.handle, task);
+    check(first->count > 2 && first->count < 128 && first->transfer_bytes <= 1024,
+          "directory byte budget");
+    check(first->rows[0].is_folder && first->rows[1].is_folder, "directory first ordering");
+    check(first->rows[0].entry.index == AA_NO_ENTRY_INDEX &&
+              pathFromUtf8(text(first->rows[0].entry.path)).is_absolute(),
+          "filesystem row fabricated archive identity");
+    const auto old = id;
+    const std::string search = "café";
+    request.search = input(search);
+    check(aa_directory_query(engine.handle, &request, &id, &task, nullptr) == AA_OK,
+          "directory Unicode search");
+    check(result(engine.handle, task)->total_rows == 1, "directory Unicode folding");
+    release(engine.handle, task);
+    aa_task_id staleTask{};
+    check(aa_directory_request_page(engine.handle, &paging, &staleTask, nullptr) == AA_STALE_VIEW &&
+              !staleTask,
+          "old directory query accepted");
+    paging.query = id;
+    check(aa_directory_request_page(engine.handle, &paging, &task, nullptr) == AA_OK,
+          "filtered page");
+    auto filtered = result(engine.handle, task);
+    release(engine.handle, task);
+    check(filtered->count == 1 && text(filtered->rows[0].name) == "CAFÉ.txt" &&
+              filtered->rows[0].entry.size == 3,
+          "local metadata lost");
+    aa_browser_select_request selection{sizeof(selection), 1, 0, id, nullptr, 0};
+    aa_selection_id selected{};
+    check(aa_browser_select(engine.handle, &selection, &selected, &task, nullptr) == AA_STALE_VIEW,
+          "local query authorized archive selection");
+    check(aa_directory_close(engine.handle) == AA_OK, "directory close");
+    check(aa_directory_request_page(engine.handle, &paging, &task, nullptr) == AA_STALE_VIEW,
+          "closed local query remained valid");
+    check(text(first->rows[0].entry.path).starts_with(folder), "owned page invalidated on close");
+    request.folder = input("relative");
+    request.search = {};
+    check(aa_directory_query(engine.handle, &request, &id, &task, nullptr) == AA_OK,
+          "relative submission");
+    check(wait(engine.handle, task)->state == AA_TASK_FAILED, "relative path accepted");
+    release(engine.handle, task);
+    request.folder = {};
+    check(aa_directory_query(engine.handle, &request, &id, &task, nullptr) == AA_OK,
+          "disk root submit");
+    check(result(engine.handle, task)->total_rows > 0 && id != old, "missing roots");
+    release(engine.handle, task);
+    paging.query = id;
+    paging.max_bytes = 1;
+    check(aa_directory_request_page(engine.handle, &paging, &task, nullptr) == AA_INVALID_ARGUMENT,
+          "invalid directory page bounds accepted");
+}
 } // namespace
 int main() {
     initializeFixtureLocale();
     Tests tests;
+    tests.run("local directories, roots, bounded pages, Unicode and stale identities",
+              localDirectories);
     tests.run("single regular file export resolution and ambiguity", singleFileExport);
     tests.run("F5 native export selection, durable delayed reads, capacity and cleanup",
               desktopExport);

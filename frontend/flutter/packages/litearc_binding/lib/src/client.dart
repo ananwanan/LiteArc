@@ -104,7 +104,13 @@ class BrowserClient implements BrowserTransport {
             }.contains(operation))) {
       return Future.error(const BrowserFailure(6, 14, 'Binding queue limit'));
     }
-    if (const {'open', 'query', 'close', 'cancel'}.contains(operation)) {
+    if (const {
+      'open',
+      'directory',
+      'query',
+      'close',
+      'cancel',
+    }.contains(operation)) {
       _requestEpoch++;
     }
     final id = ++_next;
@@ -221,6 +227,7 @@ class _Worker {
         native.cancelTask(operationTask);
       }
       if (op == 'open' ||
+          op == 'directory' ||
           op == 'query' ||
           op == 'close' ||
           op == 'cancel' ||
@@ -343,12 +350,18 @@ class _Worker {
           if (type == FileSystemEntityType.directory) {
             send.send([
               m[0],
-              BrowserPage(classification: 'inputs', paths: [source]),
+              BrowserPage(
+                classification: (m[2] as Map)['classifyDirectory'] == true
+                    ? 'directory'
+                    : 'inputs',
+                paths: [source],
+              ),
             ]);
             continue;
           }
         }
-        if (op == 'open') await operationFuture;
+        if (op == 'open' || (op == 'directory' && native.archive != 0))
+          await operationFuture;
         // One browser task beside one operation. A released task may still be
         // in native reclamation: bounded capacity retries yield to controls.
         for (var retries = 0; ; retries++) {

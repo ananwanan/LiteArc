@@ -39,6 +39,67 @@ struct BrowserResult final : aa_browser_result {
 } // namespace
 
 extern "C" {
+aa_status AA_CALL aa_directory_close(aa_engine* engine) noexcept {
+    return boundary(nullptr, [&] {
+        return withEngine(engine, [&]() -> aa_status {
+            engine->directories->close();
+            engine->browserCleanup = true;
+            engine->changed.notify_all();
+            return AA_OK;
+        });
+    });
+}
+aa_status AA_CALL aa_directory_query(aa_engine* engine, const aa_browser_query_request* request,
+                                     aa_query_id* query, aa_task_id* task,
+                                     const aa_error** error) noexcept {
+    if (query)
+        *query = 0;
+    if (task)
+        *task = 0;
+    return boundary(error, [&]() -> aa_status {
+        requestSize(request);
+        if (!query || !task || request->archive || request->descending > 1 ||
+            request->folders_only > 1 || request->sort_column < -1 || request->sort_column > 3)
+            invalid("Invalid directory query");
+        application::MetadataQuery input{std::string(textInput(request->folder)),
+                                         std::string(textInput(request->search)),
+                                         request->sort_column,
+                                         request->descending != 0,
+                                         true,
+                                         request->folders_only != 0};
+        return withEngine(engine, [&] {
+            return submit(*engine, task, [&]() -> Result<application::TaskId> {
+                auto result = engine->directories->query(std::move(input));
+                if (!result)
+                    return std::unexpected(result.error());
+                *query = result->query;
+                return result->task;
+            });
+        });
+    });
+}
+aa_status AA_CALL aa_directory_request_page(aa_engine* engine,
+                                            const aa_browser_page_request* request,
+                                            aa_task_id* task, const aa_error** error) noexcept {
+    if (task)
+        *task = 0;
+    return boundary(error, [&]() -> aa_status {
+        requestSize(request);
+        if (!task || request->archive || request->reserved || !request->max_rows ||
+            request->max_rows > AA_MAX_BATCH_ENTRIES ||
+            request->max_bytes < application::MetadataIndex::rowWireBytes ||
+            request->max_bytes > AA_MAX_PAGE_BYTES)
+            invalid("Invalid directory page bounds");
+        return withEngine(engine, [&]() -> aa_status {
+            if (!engine->directories->valid(request->query))
+                return AA_STALE_VIEW;
+            return submit(*engine, task, [&] {
+                return engine->directories->page(request->query, request->offset, request->max_rows,
+                                                 request->max_bytes);
+            });
+        });
+    });
+}
 aa_status AA_CALL aa_browser_open(aa_engine* engine, const aa_open_request* request,
                                   aa_archive_id* archive, aa_task_id* task,
                                   const aa_error** error) noexcept {
@@ -221,7 +282,9 @@ aa_status AA_CALL aa_browser_task_result(aa_engine* engine, aa_task_id task,
             if (!value)
                 return snapshot->state == application::TaskState::Succeeded ? AA_INVALID_ARGUMENT
                                                                             : AA_BUSY;
-            if (!engine->browser->valid(value->archive, value->query, value->selection))
+            if (value->directory
+                    ? !engine->directories->valid(value->query)
+                    : !engine->browser->valid(value->archive, value->query, value->selection))
                 return AA_STALE_VIEW;
             *result = new BrowserResult(std::move(value));
             return AA_OK;

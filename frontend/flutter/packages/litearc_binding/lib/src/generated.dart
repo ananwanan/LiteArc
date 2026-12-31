@@ -445,6 +445,80 @@ class LiteArcNative {
         )
       >();
 
+  int aa_directory_close(ffi.Pointer<aa_engine> arg0) {
+    return _aa_directory_close(arg0);
+  }
+
+  late final _aa_directory_closePtr =
+      _lookup<ffi.NativeFunction<ffi.Uint32 Function(ffi.Pointer<aa_engine>)>>(
+        'aa_directory_close',
+      );
+  late final _aa_directory_close = _aa_directory_closePtr
+      .asFunction<int Function(ffi.Pointer<aa_engine>)>();
+
+  int aa_directory_query(
+    ffi.Pointer<aa_engine> arg0,
+    ffi.Pointer<aa_browser_query_request> arg1,
+    ffi.Pointer<ffi.Uint64> arg2,
+    ffi.Pointer<ffi.Uint64> arg3,
+    ffi.Pointer<ffi.Pointer<aa_error>> arg4,
+  ) {
+    return _aa_directory_query(arg0, arg1, arg2, arg3, arg4);
+  }
+
+  late final _aa_directory_queryPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Uint32 Function(
+            ffi.Pointer<aa_engine>,
+            ffi.Pointer<aa_browser_query_request>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Pointer<aa_error>>,
+          )
+        >
+      >('aa_directory_query');
+  late final _aa_directory_query = _aa_directory_queryPtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<aa_engine>,
+          ffi.Pointer<aa_browser_query_request>,
+          ffi.Pointer<ffi.Uint64>,
+          ffi.Pointer<ffi.Uint64>,
+          ffi.Pointer<ffi.Pointer<aa_error>>,
+        )
+      >();
+
+  int aa_directory_request_page(
+    ffi.Pointer<aa_engine> arg0,
+    ffi.Pointer<aa_browser_page_request> arg1,
+    ffi.Pointer<ffi.Uint64> arg2,
+    ffi.Pointer<ffi.Pointer<aa_error>> arg3,
+  ) {
+    return _aa_directory_request_page(arg0, arg1, arg2, arg3);
+  }
+
+  late final _aa_directory_request_pagePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Uint32 Function(
+            ffi.Pointer<aa_engine>,
+            ffi.Pointer<aa_browser_page_request>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Pointer<aa_error>>,
+          )
+        >
+      >('aa_directory_request_page');
+  late final _aa_directory_request_page = _aa_directory_request_pagePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<aa_engine>,
+          ffi.Pointer<aa_browser_page_request>,
+          ffi.Pointer<ffi.Uint64>,
+          ffi.Pointer<ffi.Pointer<aa_error>>,
+        )
+      >();
+
   int aa_engine_create(
     int abi_version,
     ffi.Pointer<ffi.Pointer<aa_engine>> engine,
@@ -786,6 +860,8 @@ const int AA_FEATURE_BROWSER = 32;
 const int AA_FEATURE_COMPRESS = 4;
 
 const int AA_FEATURE_DESKTOP_EXPORT = 64;
+
+const int AA_FEATURE_DIRECTORY_BROWSER = 256;
 
 const int AA_FEATURE_EXTRACT = 2;
 

@@ -138,6 +138,8 @@ class AppLocalizationsZh extends AppLocalizations {
       'compress': '创建压缩包',
       'export': '准备文件',
       'probe': '识别文件类型',
+      'directory': '加载本地目录',
+      'directoryPage': '加载本地文件',
       'other': '文件任务',
     });
     return '$_temp0';
@@ -402,6 +404,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ready => '就绪';
+
+  @override
+  String get thisPC => '此电脑';
+
+  @override
+  String get browseLocal => '浏览本地文件';
+
+  @override
+  String get openFolder => '打开文件夹';
+
+  @override
+  String get location => '输入文件夹或压缩包路径';
+
+  @override
+  String get refresh => '刷新 (F5)';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -533,6 +550,8 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
       'compress': '创建压缩包',
       'export': '准备文件',
       'probe': '识别文件类型',
+      'directory': '加载本地目录',
+      'directoryPage': '加载本地文件',
       'other': '文件任务',
     });
     return '$_temp0';
@@ -797,4 +816,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get ready => '就绪';
+
+  @override
+  String get thisPC => '此电脑';
+
+  @override
+  String get browseLocal => '浏览本地文件';
+
+  @override
+  String get openFolder => '打开文件夹';
+
+  @override
+  String get location => '输入文件夹或压缩包路径';
+
+  @override
+  String get refresh => '刷新 (F5)';
 }

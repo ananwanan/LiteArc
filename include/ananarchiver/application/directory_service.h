@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ananarchiver/archive_entry.h>
 #include <ananarchiver/archive_error.h>
 #include <ananarchiver/cancellation.h>
 
@@ -15,6 +16,7 @@ struct DirectoryEntry {
     std::filesystem::path path;
     std::string name;
     bool directory{};
+    EntryType type{EntryType::Other};
     std::uint64_t size{};
     std::optional<std::chrono::system_clock::time_point> modified;
 };

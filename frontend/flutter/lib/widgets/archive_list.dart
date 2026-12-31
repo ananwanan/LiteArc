@@ -77,6 +77,27 @@ class _ArchiveListState extends State<ArchiveList> {
               ),
             ),
             Divider(height: 1, color: colors.outlineVariant),
+            if (c.isLocal && c.path!.isNotEmpty)
+              SizedBox(
+                height: rowHeight,
+                width: double.infinity,
+                child: TextButton(
+                  key: const Key('parent-directory'),
+                  style: TextButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: const RoundedRectangleBorder(),
+                  ),
+                  onPressed: c.canUp ? c.up : null,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.drive_folder_upload_outlined, size: 18),
+                      SizedBox(width: 7),
+                      Text('..'),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(
               child: c.total == 0
                   ? Center(child: Text(c.busy ? l.loading : l.empty))

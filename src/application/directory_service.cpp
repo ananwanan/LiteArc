@@ -61,6 +61,10 @@ DirectoryService::scanChildren(const std::filesystem::path& path, CancellationTo
                                                 error.what(), entry.path});
         }
         entry.directory = std::filesystem::is_directory(status);
+        entry.type = entry.directory                            ? EntryType::Directory
+                     : std::filesystem::is_regular_file(status) ? EntryType::RegularFile
+                     : std::filesystem::is_symlink(status)      ? EntryType::Symlink
+                                                                : EntryType::Other;
         if (std::filesystem::is_regular_file(status)) {
             entry.size = item.file_size(ec);
             if (ec)
@@ -92,11 +96,20 @@ DirectoryService::scanChildren(const std::filesystem::path& path, CancellationTo
         if (ec)
             return std::unexpected(directoryError(ec, path));
     }
-    std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-        if (left.directory != right.directory)
-            return left.directory;
-        return left.name < right.name;
-    });
+    struct SortCancelled {};
+    std::size_t comparisons = 0;
+    try {
+        std::sort(entries.begin(), entries.end(), [&](const auto& left, const auto& right) {
+            if (++comparisons % 1024 == 0 && cancellation.stop_requested())
+                throw SortCancelled{};
+            if (left.directory != right.directory)
+                return left.directory;
+            return left.name < right.name;
+        });
+    } catch (const SortCancelled&) {
+        return std::unexpected(
+            ArchiveError{ArchiveErrorCode::Cancelled, "Directory sort cancelled", {}, path});
+    }
     if (cancellation.stop_requested())
         return std::unexpected(
             ArchiveError{ArchiveErrorCode::Cancelled, "Directory scan cancelled", {}, path});

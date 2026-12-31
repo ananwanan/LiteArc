@@ -61,7 +61,7 @@
       }
     }
   },
-  "operation": "{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} other{Archive task}}",
+  "operation": "{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} other{Archive task}}",
   "@operation": {
     "placeholders": {
       "value": {
@@ -187,5 +187,10 @@
   "fileAssociations": "File associations",
   "helpContents": "Help contents",
   "dragOut": "Drag out",
-  "ready": "Ready"
+  "ready": "Ready",
+  "thisPC": "This PC",
+  "browseLocal": "Browse local files",
+  "openFolder": "Open folder",
+  "location": "Enter a folder or archive path",
+  "refresh": "Refresh (F5)"
 }

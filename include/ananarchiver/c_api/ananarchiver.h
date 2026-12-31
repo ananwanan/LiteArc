@@ -39,6 +39,7 @@ typedef uint32_t aa_status;
 #define AA_STALE_VIEW 9u
 #define AA_MAX_PAGE_BYTES 1048576u
 #define AA_NO_ENTRY_INDEX UINT64_MAX
+#define AA_FEATURE_DIRECTORY_BROWSER 256u
 
 /* Values are ABI constants, independent of C++ enum ordinals. */
 #define AA_ERROR_NONE 0u
@@ -359,6 +360,27 @@ AA_API aa_status AA_CALL aa_browser_task_result(aa_engine*, aa_task_id, const aa
                                                 const aa_error**) AA_NOEXCEPT;
 AA_API aa_status AA_CALL aa_browser_close(aa_engine*, aa_archive_id) AA_NOEXCEPT;
 AA_API void AA_CALL aa_browser_result_release(const aa_browser_result*) AA_NOEXCEPT;
+
+/* Additive local filesystem browsing. Independent from archive handles.
+ * Reuses query/page wire layouts: archive must be 0, folder is an absolute
+ * filesystem directory or empty for logical disk roots. Enumerates immediate
+ * children only, with bounded native metadata and Unicode name filtering.
+ * Each query invalidates the previous directory query, even on failure/cancel.
+ * Task submission is nonblocking; scan/sort/page/reclamation run on workers.
+ * Read with aa_browser_task_result and release with aa_browser_result_release.
+ * Returned archive/selection are 0, entry.index is AA_NO_ENTRY_INDEX, and paths
+ * are absolute OS paths. Directory identities must NEVER authorize extraction.
+ * Query result has count 0 and total_rows; pages obey the supplied row/byte cap.
+ */
+AA_API aa_status AA_CALL aa_directory_query(aa_engine*, const aa_browser_query_request*,
+                                            aa_query_id*, aa_task_id*,
+                                            const aa_error**) AA_NOEXCEPT;
+AA_API aa_status AA_CALL aa_directory_request_page(aa_engine*, const aa_browser_page_request*,
+                                                   aa_task_id*, const aa_error**) AA_NOEXCEPT;
+
+/* Invalidates the local query immediately; cancellation and large snapshot
+ * destruction are deferred to managed workers. Archive handles are unchanged. */
+AA_API aa_status AA_CALL aa_directory_close(aa_engine*) AA_NOEXCEPT;
 
 /* Initialize input struct_size to sizeof(the struct); larger suffixes are
  * ignored in ABI v1. Do not pack structs or change the native C alignment.

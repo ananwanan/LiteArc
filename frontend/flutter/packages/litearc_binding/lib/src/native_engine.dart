@@ -15,6 +15,7 @@ class NativeEngine {
       final info = a<aa_api_info>();
       info.ref.struct_size = sizeOf<aa_api_info>();
       check(api.aa_get_api_info(info), nullptr);
+      directoryBrowser = info.ref.features & AA_FEATURE_DIRECTORY_BROWSER != 0;
       singleFileExport = info.ref.features & AA_FEATURE_SINGLE_FILE_EXPORT != 0;
       if (info.ref.abi_version != AA_ABI_VERSION ||
           info.ref.features & AA_FEATURE_BROWSER == 0 ||
@@ -37,6 +38,7 @@ class NativeEngine {
   }
   final LiteArcNative api;
   bool singleFileExport = false;
+  bool directoryBrowser = false;
   late final Pointer<aa_engine> engine;
   int archive = 0, query = 0, task = 0;
 
@@ -106,6 +108,7 @@ class NativeEngine {
           string(r.ref.path, args['path'] as String, a);
           status = api.aa_archive_open(engine, r, t, error);
         case 'open':
+          if (directoryBrowser) check(api.aa_directory_close(engine), nullptr);
           final r = a<aa_open_request>();
           r.ref.struct_size = sizeOf<aa_open_request>();
           string(r.ref.path, args['path'] as String, a);
@@ -120,6 +123,38 @@ class NativeEngine {
             archive = id.value;
             query = 0;
           }
+        case 'directory':
+          if (!directoryBrowser) {
+            throw const BrowserFailure(
+              AA_ABI_MISMATCH,
+              AA_ERROR_UNSUPPORTED_OPERATION,
+              'Native library does not support filesystem browsing',
+            );
+          }
+          closeArchive();
+          final r = a<aa_browser_query_request>();
+          r.ref.struct_size = sizeOf<aa_browser_query_request>();
+          r.ref.sort_column = args['sort'] as int? ?? 0;
+          r.ref.descending = args['descending'] == true ? 1 : 0;
+          string(r.ref.folder, args['folder'] as String? ?? '', a);
+          string(r.ref.search, args['search'] as String? ?? '', a);
+          status = api.aa_directory_query(engine, r, id, t, error);
+          if (status == AA_OK) query = id.value;
+        case 'directoryPage':
+          if (!directoryBrowser) {
+            throw const BrowserFailure(
+              AA_ABI_MISMATCH,
+              AA_ERROR_UNSUPPORTED_OPERATION,
+              'Native library does not support filesystem browsing',
+            );
+          }
+          final r = a<aa_browser_page_request>();
+          r.ref.struct_size = sizeOf<aa_browser_page_request>();
+          r.ref.query = args['query'] as int;
+          r.ref.offset = args['offset'] as int;
+          r.ref.max_rows = 128;
+          r.ref.max_bytes = AA_MAX_PAGE_BYTES;
+          status = api.aa_directory_request_page(engine, r, t, error);
         case 'query':
           final r = a<aa_browser_query_request>();
           r.ref.struct_size = sizeOf<aa_browser_query_request>();
@@ -447,6 +482,7 @@ class NativeEngine {
   }
 
   void closeArchive() {
+    if (directoryBrowser) check(api.aa_directory_close(engine), nullptr);
     if (archive != 0) {
       api.aa_browser_close(engine, archive);
       archive = 0;

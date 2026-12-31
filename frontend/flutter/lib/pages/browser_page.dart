@@ -15,6 +15,7 @@ import '../widgets/create_archive_dialog.dart';
 import '../controllers/settings_controller.dart';
 import '../controllers/desktop_controller.dart';
 import '../controllers/entry_open_controller.dart';
+import '../controllers/local_file_open_controller.dart';
 import '../platform/settings_store.dart';
 import '../widgets/desktop_transfer.dart';
 import '../widgets/browser_toolbar.dart';
@@ -49,19 +50,49 @@ class BrowserPageView extends StatefulWidget {
 class _BrowserPageViewState extends State<BrowserPageView> {
   ExportController? export;
   late final EntryOpenController entryOpen;
+  late final LocalFileOpenController localOpen;
   bool dropping = false;
   bool showFolders = true;
 
   void openSelected() {
     final selection = widget.controller.selection;
     if (selection.count == 1) {
-      unawaited(entryOpen.open(selection.ranges.single.$1));
+      unawaited(openRow(selection.ranges.single.$1));
+    }
+  }
+
+  Future<void> openRow(int index) async {
+    final c = widget.controller;
+    final row = c.rowAt(index);
+    if (row == null || c.busy) return;
+    if (!c.isLocal) {
+      await entryOpen.open(index);
+    } else if (row.folder) {
+      await c.openDirectory(row.path);
+    } else if (row.type == 1) {
+      await localOpen.openPath(row.path);
+    } else {
+      c.operations.reportFailure(
+        const BrowserFailure(8, 5, 'Only regular local files can be opened'),
+      );
+    }
+  }
+
+  Future<void> chooseFolder() async {
+    try {
+      final directory = await widget.platform.chooseDirectory();
+      if (mounted && directory != null) {
+        await widget.controller.openDirectory(directory);
+      }
+    } catch (error) {
+      if (mounted) widget.controller.operations.reportFailure(error);
     }
   }
 
   @override
   void initState() {
     super.initState();
+    localOpen = LocalFileOpenController(widget.controller, widget.platform);
     entryOpen = EntryOpenController(
       widget.controller,
       widget.platform,
@@ -199,6 +230,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
     searchFocus.dispose();
     export?.dispose();
     entryOpen.dispose();
+    localOpen.dispose();
     super.dispose();
   }
 
@@ -229,6 +261,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
               ?widget.settings,
               ?export,
               entryOpen,
+              localOpen,
             ]),
             builder: (context, _) {
               if (search.text != c.search) {
@@ -246,6 +279,8 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                         controller: c,
                         hasExports: export != null,
                         settings: widget.settings,
+                        browseLocal: () => c.openDirectory(''),
+                        chooseFolder: chooseFolder,
                         showFolders: showFolders,
                         toggleFolders: () =>
                             setState(() => showFolders = !showFolders),
@@ -261,6 +296,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                       BrowserOperationBar(
                         controller: c,
                         export: export,
+                        browseLocal: () => c.openDirectory(''),
                         open: open,
                         openSelected: openSelected,
                         find: searchFocus.requestFocus,
@@ -271,6 +307,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                         controller: c,
                         search: search,
                         searchFocus: searchFocus,
+                        onLocation: localOpen.openPath,
                       ),
                       if (c.error case final failure?)
                         BrowserErrorBanner(failure: failure),
@@ -283,10 +320,11 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                                 controller: c,
                                 preferences: widget.settings,
                                 open: open,
+                                browseLocal: () => c.openDirectory(''),
                               )
                             : Row(
                                 children: [
-                                  if (showFolders)
+                                  if (showFolders && !c.isLocal)
                                     SizedBox(
                                       width:
                                           MediaQuery.sizeOf(context).width < 900
@@ -294,16 +332,13 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                                           : 208,
                                       child: FolderTree(c),
                                     ),
-                                  if (showFolders)
+                                  if (showFolders && !c.isLocal)
                                     VerticalDivider(
                                       width: 1,
                                       color: colors.outlineVariant,
                                     ),
                                   Expanded(
-                                    child: ArchiveList(
-                                      c,
-                                      onOpen: (index) => entryOpen.open(index),
-                                    ),
+                                    child: ArchiveList(c, onOpen: openRow),
                                   ),
                                 ],
                               ),

@@ -14,6 +14,8 @@ class BrowserMenu extends StatelessWidget {
     required this.settings,
     required this.hasExports,
     required this.open,
+    required this.browseLocal,
+    required this.chooseFolder,
     required this.create,
     required this.extract,
     required this.openSelected,
@@ -27,6 +29,7 @@ class BrowserMenu extends StatelessWidget {
   final BrowserController controller;
   final SettingsController? settings;
   final bool hasExports, showFolders;
+  final VoidCallback browseLocal, chooseFolder;
   final VoidCallback open,
       create,
       openSelected,
@@ -78,6 +81,16 @@ class BrowserMenu extends StatelessWidget {
                   SubmenuButton(
                     menuChildren: [
                       item(
+                        l.thisPC,
+                        browseLocal,
+                        icon: Icons.computer_outlined,
+                      ),
+                      item(
+                        l.openFolder,
+                        chooseFolder,
+                        icon: Icons.folder_open_outlined,
+                      ),
+                      item(
                         l.openArchive,
                         open,
                         icon: Icons.folder_open_outlined,
@@ -117,8 +130,9 @@ class BrowserMenu extends StatelessWidget {
                       ),
                       item(
                         l.viewFile,
-                        archiveReady &&
-                                c.canExtractSelected &&
+                        available &&
+                                !c.busy &&
+                                (c.isLocal || c.canExtractSelected) &&
                                 c.selection.count == 1
                             ? openSelected
                             : null,

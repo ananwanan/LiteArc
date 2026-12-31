@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as fs_path;
 import 'package:litearc_binding/litearc_binding.dart';
 
 import 'operation_controller.dart';
@@ -11,6 +12,7 @@ typedef BrowserLocation = ({
   String label,
   String folder,
   bool temporary,
+  bool local,
 });
 
 class RowSelection {
@@ -87,6 +89,7 @@ class BrowserController extends ChangeNotifier {
   String? path;
   String? archiveLabel;
   bool temporaryArchive = false;
+  bool isLocal = false;
   final _back = <BrowserLocation>[];
   final _forward = <BrowserLocation>[];
   bool _travelling = false;
@@ -98,13 +101,14 @@ class BrowserController extends ChangeNotifier {
           label: archiveLabel ?? path!,
           folder: folder,
           temporary: temporaryArchive,
+          local: isLocal,
         );
   bool get canBack => !busy && !_travelling && _back.isNotEmpty;
   bool get canForward => !busy && !_travelling && _forward.isNotEmpty;
   Set<String> get navigationPaths => {
-    ?path,
-    ..._back.map((v) => v.path),
-    ..._forward.map((v) => v.path),
+    if (!isLocal && path != null) path!,
+    ..._back.where((v) => !v.local).map((v) => v.path),
+    ..._forward.where((v) => !v.local).map((v) => v.path),
   };
   void _rememberLocation() {
     if (_travelling) return;
@@ -126,7 +130,9 @@ class BrowserController extends ChangeNotifier {
     if (_location case final current?) to.add(current);
     _travelling = true;
     try {
-      if (path == next.path) {
+      if (next.local) {
+        await openDirectory(next.path);
+      } else if (!isLocal && path == next.path) {
         await navigate(next.folder);
       } else {
         await open(
@@ -188,6 +194,7 @@ class BrowserController extends ChangeNotifier {
     _resetView();
     final token = generation;
     path = source;
+    isLocal = false;
     archiveLabel = label ?? source.split(RegExp(r'[/\\]')).last;
     temporaryArchive = temporary;
     folder = initialFolder;
@@ -238,14 +245,45 @@ class BrowserController extends ChangeNotifier {
     }
   }
 
+  /// Local paths and archive folders share presentation, never native identities.
+  Future<void> openDirectory(String directory) async {
+    if (_disposed) return;
+    final opening = ++_openVersion;
+    await operations.cancel();
+    if (_disposed || opening != _openVersion) return;
+    _rememberLocation();
+    _searchTimer?.cancel();
+    _resetView();
+    isLocal = true;
+    path = directory;
+    archiveLabel = directory;
+    temporaryArchive = false;
+    archive = 0;
+    entries = 0;
+    indexBytes = 0;
+    folder = directory;
+    search = '';
+    folderWindows.clear();
+    treeRoot = '';
+    expanded.clear();
+    await refresh();
+  }
+
+  bool get canUp =>
+      !busy &&
+      !isHome &&
+      (isLocal
+          ? path!.isNotEmpty
+          : folder.isNotEmpty || !temporaryArchive || canBack);
+
   Future<void> refresh() async {
-    if (archive == 0 || _disposed) return;
+    if ((!isLocal && archive == 0) || _disposed) return;
     _resetView();
     final token = generation;
     busy = true;
     notifyListeners();
     try {
-      final r = await transport.request('query', {
+      final r = await transport.request(isLocal ? 'directory' : 'query', {
         'folder': folder,
         'search': search,
         'sort': sort,
@@ -268,6 +306,10 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> navigate(String next) async {
+    if (isLocal) {
+      await openDirectory(next);
+      return;
+    }
     if (_disposed || archive == 0 || (next == folder && search.isEmpty)) return;
     _rememberLocation();
     _searchTimer?.cancel();
@@ -276,7 +318,24 @@ class BrowserController extends ChangeNotifier {
     await refresh();
   }
 
-  Future<void> up() => navigate(parent(folder));
+  Future<void> up() async {
+    if (!canUp) return;
+    if (isLocal) {
+      final parentDirectory = fs_path.dirname(path!);
+      await openDirectory(
+        parentDirectory == path || fs_path.equals(parentDirectory, path!)
+            ? ''
+            : parentDirectory,
+      );
+    } else if (folder.isNotEmpty) {
+      await navigate(parent(folder));
+    } else if (temporaryArchive) {
+      await back();
+    } else {
+      await openDirectory(fs_path.dirname(path!));
+    }
+  }
+
   static String parent(String value) {
     final parts = value.split('/').where((p) => p.isNotEmpty).toList();
     if (parts.isNotEmpty) parts.removeLast();
@@ -337,10 +396,10 @@ class BrowserController extends ChangeNotifier {
         }
         if (missing == null) break;
         try {
-          final p = await transport.request('page', {
-            'query': query,
-            'offset': missing,
-          });
+          final p = await transport.request(
+            isLocal ? 'directoryPage' : 'page',
+            {'query': query, 'offset': missing},
+          );
           if (!_valid(token)) continue;
           if (p.query != query || p.archive != archive) continue;
           if (p.rows.isEmpty) {
@@ -445,6 +504,7 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<int> selectForOpen(int index) async {
+    if (isLocal) return 0;
     if (_disposed || busy || query == 0 || rowAt(index) == null) return 0;
     _selectionTimer?.cancel();
     final version = ++_selectionVersion;
@@ -474,6 +534,10 @@ class BrowserController extends ChangeNotifier {
     final version = ++_selectionVersion;
     final token = generation;
     _selectionTimer?.cancel();
+    if (isLocal) {
+      notifyListeners();
+      return;
+    }
     _selectionTimer = Timer(const Duration(milliseconds: 80), () async {
       try {
         final all = selection.count == total && total > 0;
@@ -531,6 +595,7 @@ class BrowserController extends ChangeNotifier {
     _searchTimer?.cancel();
     _resetView();
     path = null;
+    isLocal = false;
     archiveLabel = null;
     temporaryArchive = false;
     _back.clear();
@@ -571,6 +636,7 @@ class BrowserController extends ChangeNotifier {
   }
 
   bool get canExtractSelected =>
+      !isLocal &&
       archive != 0 &&
       query != 0 &&
       !busy &&

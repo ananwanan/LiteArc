@@ -322,3 +322,17 @@ is not a new latest-backend resolution. F5 acceptance is recorded separately.
 菜单、图标工具栏、路径栏、明细列表和状态栏采用紧凑桌面布局。未接入功能在菜单中
 置灰并标注“尚未实现”。目录树可由“设置 → 文件夹”切换；菜单和工具栏在大字体、
 窄窗口下可横向滚动。功能范围与验证见[桌面布局记录](../validation/desktop-command-layout.md)。
+
+## 本地文件浏览
+
+“此电脑”显示 Windows 实际驱动器，其他平台使用文件系统根目录入口；首页和“文件”
+菜单也提供本地浏览/选择文件夹入口。双击文件夹进入，双击普通文件先在 binding worker
+按内容检测，归档在当前窗口打开，其他普通文件交给系统默认应用。链接和特殊文件不执行
+普通文件打开。支持可编辑地址栏、`..`、返回上级、后退/前进、F5 刷新及当前目录搜索排序。
+
+独立 `DirectoryBrowserService` 通过既有 `DirectoryService` 在 C++ worker 扫描当前
+目录的直接子节点，不递归遍历磁盘。C ABI v1 新增 `AA_FEATURE_DIRECTORY_BROWSER`
+及 `aa_directory_query/request_page/close`，沿用有界浏览结果和释放接口。
+本地行不持有归档索引/selection，不能用于归档解压；本地目录与归档目录树互相独立。
+Flutter 每次请求至多 128 行，最多缓存 8 页；扫描和排序均支持取消及过期结果失效。
+功能与验证范围见[本地浏览记录](../validation/local-filesystem-browsing.md)。

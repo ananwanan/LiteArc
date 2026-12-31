@@ -118,7 +118,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.selection.count, 1000000);
 
-      await tester.enterText(find.byType(TextField), 'needle');
+      await tester.enterText(find.byKey(const Key('archive-search')), 'needle');
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(c.search, 'needle');

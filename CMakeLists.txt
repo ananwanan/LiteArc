@@ -99,7 +99,13 @@ add_library(ananarchiver_application STATIC
     src/application/metadata_index.cpp
     src/application/browser_service.cpp
     src/application/task_manager.cpp
-    src/application/directory_service.cpp)
+    src/application/directory_service.cpp
+    src/application/directory_browser_service.cpp)
+if(WIN32)
+    target_sources(ananarchiver_application PRIVATE src/platform/windows/directory_roots.cpp)
+else()
+    target_sources(ananarchiver_application PRIVATE src/platform/posix/directory_roots.cpp)
+endif()
 if(WIN32)
     target_sources(ananarchiver_application PRIVATE src/platform/windows/export_store_lock.cpp)
 else()

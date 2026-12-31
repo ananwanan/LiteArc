@@ -139,6 +139,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'compress': 'Creating archive',
       'export': 'Preparing files',
       'probe': 'Checking file type',
+      'directory': 'Loading local folder',
+      'directoryPage': 'Loading local files',
       'other': 'Archive task',
     });
     return '$_temp0';
@@ -406,4 +408,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ready => 'Ready';
+
+  @override
+  String get thisPC => 'This PC';
+
+  @override
+  String get browseLocal => 'Browse local files';
+
+  @override
+  String get openFolder => 'Open folder';
+
+  @override
+  String get location => 'Enter a folder or archive path';
+
+  @override
+  String get refresh => 'Refresh (F5)';
 }

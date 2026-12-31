@@ -6,7 +6,9 @@ using namespace ananarchiver::application;
 
 aa_engine::aa_engine()
     : tasks(std::make_unique<TaskManager>()), archives(std::make_unique<ArchiveService>(*tasks)),
-      browser(std::make_unique<BrowserService>(*tasks)), cleaner([this] { clean(); }) {}
+      browser(std::make_unique<BrowserService>(*tasks)),
+      directories(std::make_unique<DirectoryBrowserService>(*tasks)), cleaner([this] { clean(); }) {
+}
 
 aa_engine::~aa_engine() {
     shutdown();
@@ -55,6 +57,7 @@ void aa_engine::clean() {
             archives.reset();
             tasks.reset();
             browser.reset();
+            directories.reset();
             exports.reset();
             lock.lock();
             slots = {};
@@ -65,6 +68,7 @@ void aa_engine::clean() {
             browserCleanup = false;
             lock.unlock();
             browser->reclaim();
+            directories->reclaim();
             lock.lock();
         }
         for (auto& slot : slots) {

@@ -61,7 +61,7 @@
       }
     }
   },
-  "operation": "{value, select, open{打开压缩包} query{加载目录} page{加载文件} folders{加载文件夹} selection{选择文件} extractAll{解压全部} extractSelected{解压选中} compress{创建压缩包} export{准备文件} probe{识别文件类型} other{文件任务}}",
+  "operation": "{value, select, open{打开压缩包} query{加载目录} page{加载文件} folders{加载文件夹} selection{选择文件} extractAll{解压全部} extractSelected{解压选中} compress{创建压缩包} export{准备文件} probe{识别文件类型} directory{加载本地目录} directoryPage{加载本地文件} other{文件任务}}",
   "@operation": {
     "placeholders": {
       "value": {
@@ -150,5 +150,10 @@
   "fileAssociations": "文件关联",
   "helpContents": "帮助主题",
   "dragOut": "拖出",
-  "ready": "就绪"
+  "ready": "就绪",
+  "thisPC": "此电脑",
+  "browseLocal": "浏览本地文件",
+  "openFolder": "打开文件夹",
+  "location": "输入文件夹或压缩包路径",
+  "refresh": "刷新 (F5)"
 }

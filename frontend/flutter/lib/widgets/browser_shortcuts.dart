@@ -77,6 +77,8 @@ class BrowserShortcuts extends StatelessWidget {
             key == LogicalKeyboardKey.period &&
             c.operations.busy) {
           unawaited(c.operations.cancel());
+        } else if (key == LogicalKeyboardKey.f5 && !c.isHome && !c.busy) {
+          unawaited(c.refresh());
         } else if (key == LogicalKeyboardKey.escape && c.busy) {
           unawaited(c.cancelBrowsing());
         } else {

@@ -14,10 +14,11 @@ class BrowserHome extends StatelessWidget {
     required this.controller,
     required this.preferences,
     required this.open,
+    required this.browseLocal,
   });
   final BrowserController controller;
   final SettingsController? preferences;
-  final VoidCallback open;
+  final VoidCallback open, browseLocal;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -41,6 +42,12 @@ class BrowserHome extends StatelessWidget {
               onPressed: open,
               icon: const AppIcon('open'),
               label: Text(l.openArchive),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: browseLocal,
+              icon: const Icon(Icons.computer_outlined, size: 19),
+              label: Text(l.browseLocal),
             ),
             if (preferences case final settings?) ...[
               const SizedBox(height: 12),

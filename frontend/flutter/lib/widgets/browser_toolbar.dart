@@ -14,6 +14,7 @@ class BrowserOperationBar extends StatelessWidget {
     required this.controller,
     required this.export,
     required this.open,
+    required this.browseLocal,
     required this.create,
     required this.extract,
     required this.openSelected,
@@ -21,7 +22,7 @@ class BrowserOperationBar extends StatelessWidget {
   });
   final BrowserController controller;
   final ExportController? export;
-  final VoidCallback open, create, openSelected, find;
+  final VoidCallback open, create, openSelected, find, browseLocal;
   final ValueChanged<bool> extract;
 
   @override
@@ -62,6 +63,12 @@ class BrowserOperationBar extends StatelessWidget {
           child: Row(
             children: [
               command(
+                l.thisPC,
+                Icons.computer_outlined,
+                const Color(0xff5b9bd5),
+                browseLocal,
+              ),
+              command(
                 l.openArchive,
                 Icons.folder_open_outlined,
                 const Color(0xffce9638),
@@ -91,7 +98,10 @@ class BrowserOperationBar extends StatelessWidget {
                 l.viewFile,
                 Icons.description_outlined,
                 const Color(0xff7f9ab7),
-                archiveReady && c.selection.count == 1 && c.canExtractSelected
+                available &&
+                        !c.busy &&
+                        c.selection.count == 1 &&
+                        (c.isLocal || c.canExtractSelected)
                     ? openSelected
                     : null,
               ),

@@ -319,7 +319,7 @@ abstract class AppLocalizations {
   /// No description provided for @operation.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} other{Archive task}}'**
+  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} other{Archive task}}'**
   String operation(String value);
 
   /// No description provided for @taskState.
@@ -723,6 +723,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ready'**
   String get ready;
+
+  /// No description provided for @thisPC.
+  ///
+  /// In en, this message translates to:
+  /// **'This PC'**
+  String get thisPC;
+
+  /// No description provided for @browseLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse local files'**
+  String get browseLocal;
+
+  /// No description provided for @openFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get openFolder;
+
+  /// No description provided for @location.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a folder or archive path'**
+  String get location;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh (F5)'**
+  String get refresh;
 }
 
 class _AppLocalizationsDelegate

@@ -13,6 +13,7 @@ struct BrowserSubmission {
     std::uint64_t selection{};
 };
 struct BrowserTaskResult {
+    bool directory{}; // Local filesystem result; no archive or selection handle.
     std::uint64_t archive{};
     std::uint64_t query{};
     std::uint64_t selection{};

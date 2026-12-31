@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../controllers/browser_controller.dart';
 import '../l10n/app_localizations.dart';
-import 'app_icon.dart';
+import 'browser_location_field.dart';
 
 class BrowserNavigation extends StatelessWidget {
   const BrowserNavigation({
@@ -10,10 +10,12 @@ class BrowserNavigation extends StatelessWidget {
     required this.controller,
     required this.search,
     required this.searchFocus,
+    required this.onLocation,
   });
   final BrowserController controller;
   final TextEditingController search;
   final FocusNode searchFocus;
+  final ValueChanged<String> onLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +24,8 @@ class BrowserNavigation extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final location = c.isHome
         ? l.home
+        : c.isLocal
+        ? (c.path!.isEmpty ? l.thisPC : c.path!)
         : '${c.archiveLabel}${c.folder.isEmpty ? '' : ' / ${c.folder}'}';
     Widget navigation(String tooltip, IconData icon, VoidCallback? action) =>
         IconButton(
@@ -44,47 +48,38 @@ class BrowserNavigation extends StatelessWidget {
             Icons.arrow_forward,
             c.canForward ? c.forward : null,
           ),
+          navigation(l.up, Icons.arrow_upward, c.canUp ? c.up : null),
           navigation(
-            l.up,
-            Icons.arrow_upward,
-            c.busy || c.folder.isEmpty ? null : c.up,
-          ),
-          navigation(
-            l.archiveRoot,
+            c.isLocal ? l.thisPC : l.archiveRoot,
             Icons.home_outlined,
             c.isHome || c.busy || c.folder.isEmpty
                 ? null
                 : () => c.navigate(''),
           ),
+          navigation(
+            l.refresh,
+            Icons.refresh,
+            c.isHome || c.busy ? null : c.refresh,
+          ),
           const SizedBox(width: 4),
           Expanded(
-            child: Tooltip(
-              message: location,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(3),
-                  border: Border.all(color: colors.outlineVariant),
-                ),
-                child: Row(
-                  children: [
-                    AppIcon(c.isHome ? 'home' : 'archive', size: 17),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        location,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            child: BrowserLocationField(
+              location: location,
+              label: l.location,
+              icon: c.isLocal
+                  ? Icons.computer_outlined
+                  : c.isHome
+                  ? Icons.home_outlined
+                  : Icons.folder_zip_outlined,
+              onSubmitted: onLocation,
             ),
           ),
           if (!c.isHome)
-            navigation(l.closeArchive, Icons.close, c.closeArchive),
+            navigation(
+              c.isLocal ? l.home : l.closeArchive,
+              Icons.close,
+              c.closeArchive,
+            ),
           const SizedBox(width: 6),
           SizedBox(
             width: MediaQuery.sizeOf(context).width < 900 ? 150 : 230,
