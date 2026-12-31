@@ -8,19 +8,9 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 set(ANANARCHIVER_DEPENDENCY_JOBS 4 CACHE STRING "Parallel jobs per dependency build")
 set(dependency_build_root "${CMAKE_BINARY_DIR}/dependencies/build")
-set(ANANARCHIVER_QT_BUILD_DIRECTORY "${CMAKE_BINARY_DIR}/qt" CACHE PATH
-    "Short Qt source build directory, to avoid generated MSVC object path limits")
 if(NOT ANANARCHIVER_USE_SYSTEM_LIBARCHIVE)
     include("${PROJECT_SOURCE_DIR}/cmake/PrepareLibarchive.cmake")
     ananarchiver_prepare_libarchive(ananarchiver_libarchive_source_directory)
-endif()
-if(ANANARCHIVER_BUILD_QT AND NOT ANANARCHIVER_USE_SYSTEM_QT AND WIN32)
-    include("${PROJECT_SOURCE_DIR}/cmake/PrepareQt.cmake")
-    ananarchiver_prepare_qt(ananarchiver_qt_source_directory)
-    if(ANANARCHIVER_QT_PATCH_SHA256)
-        list(APPEND ANANARCHIVER_QT_SOURCE_OPTIONS
-            "-DANANARCHIVER_QT_PATCH_SHA256:STRING=${ANANARCHIVER_QT_PATCH_SHA256}")
-    endif()
 endif()
 ananarchiver_configure_dependency_provenance()
 set(dependency_arguments
@@ -63,7 +53,7 @@ if(ANDROID)
     # ExternalProject configures a new CMake process. Preserve the selected
     # Android kit and host tools instead of falling back to host libraries.
     foreach(variable IN ITEMS ANDROID_ABI ANDROID_PLATFORM ANDROID_STL
-            ANDROID_SDK_ROOT ANDROID_NDK_ROOT QT_HOST_PATH QT_HOST_PATH_CMAKE_DIR)
+            ANDROID_SDK_ROOT ANDROID_NDK_ROOT)
         if(DEFINED ${variable} AND NOT "${${variable}}" STREQUAL "")
             list(APPEND dependency_arguments "-D${variable}:STRING=${${variable}}")
         endif()
@@ -76,16 +66,13 @@ endif()
 
 function(ananarchiver_require_source name relative_path)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/${name}/${relative_path}")
-        message(FATAL_ERROR "Missing ${name} source. Run cmake -P scripts/init-dependencies.cmake (add -DANANARCHIVER_INIT_QT=ON for source Qt)")
+        message(FATAL_ERROR "Missing ${name} source. Run cmake -P scripts/init-dependencies.cmake")
     endif()
 endfunction()
 
 function(ananarchiver_dependency name source)
     cmake_parse_arguments(dependency "" "" "DEPENDS" ${ARGN})
     set(dependency_binary_directory "${dependency_build_root}/${name}")
-    if(name STREQUAL "qt")
-        set(dependency_binary_directory "${ANANARCHIVER_QT_BUILD_DIRECTORY}")
-    endif()
     ExternalProject_Add(dependency_${name}
         SOURCE_DIR "${source}"
         BINARY_DIR "${dependency_binary_directory}"
@@ -162,52 +149,24 @@ if(NOT ANANARCHIVER_USE_SYSTEM_LIBARCHIVE)
     list(APPEND archive_dependencies dependency_libarchive)
 endif()
 
-set(qt_dependencies "")
-if(ANANARCHIVER_BUILD_QT AND NOT ANANARCHIVER_USE_SYSTEM_QT)
-    ananarchiver_require_source(vulkan-headers include/vulkan/vulkan.h)
-    set(Vulkan_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/third_party/vulkan-headers/include" CACHE PATH
-        "Vulkan API headers used to compile Qt (default: resolved project submodule)")
-    foreach(module IN ITEMS qtbase qtshadertools qtdeclarative qtsvg)
-        ananarchiver_require_source(qt "${module}/CMakeLists.txt")
-    endforeach()
-    if(ananarchiver_qt_source_directory)
-        set(qt_source_directory "${ananarchiver_qt_source_directory}")
-    else()
-        set(qt_source_directory "${PROJECT_SOURCE_DIR}/third_party/qt")
-    endif()
-    ananarchiver_dependency(qt "${qt_source_directory}"
-        "-DCMAKE_INSTALL_PREFIX:PATH=${ANANARCHIVER_DEPENDENCY_PREFIX}/qt"
-        "-DVulkan_INCLUDE_DIR:PATH=${Vulkan_INCLUDE_DIR}"
-        ${ANANARCHIVER_QT_SOURCE_OPTIONS})
-    list(APPEND qt_dependencies dependency_qt)
-endif()
-
 add_custom_target(ananarchiver_record_dependencies
     COMMAND ${ANANARCHIVER_TRACE_COMMAND} --operation record-prefix
-    DEPENDS ${archive_dependencies} ${qt_dependencies} VERBATIM)
+    DEPENDS ${archive_dependencies} VERBATIM)
 add_custom_target(dependencies DEPENDS ananarchiver_record_dependencies)
 add_dependencies(ananarchiver_build_info ananarchiver_record_dependencies)
 set(application_arguments ${dependency_arguments}
     -DANANARCHIVER_SUPERBUILD=OFF
-    "-DANANARCHIVER_BUILD_QT:BOOL=${ANANARCHIVER_BUILD_QT}"
     "-DANANARCHIVER_BUILD_C_API:BOOL=${ANANARCHIVER_BUILD_C_API}"
-    "-DANANARCHIVER_USE_SYSTEM_QT:BOOL=${ANANARCHIVER_USE_SYSTEM_QT}"
     "-DANANARCHIVER_USE_SYSTEM_LIBARCHIVE:BOOL=${ANANARCHIVER_USE_SYSTEM_LIBARCHIVE}"
     "-DANANARCHIVER_ENABLE_SANITIZERS:BOOL=${ANANARCHIVER_ENABLE_SANITIZERS}"
     "-DANANARCHIVER_LIBARCHIVE_USE_CNG:BOOL=${ANANARCHIVER_LIBARCHIVE_USE_CNG}"
     "-DANANARCHIVER_DEPENDENCY_PREFIX:PATH=${ANANARCHIVER_DEPENDENCY_PREFIX}"
     "-DANANARCHIVER_DEPENDENCY_MANIFEST:FILEPATH=${ANANARCHIVER_DEPENDENCY_MANIFEST}"
     "-DANANARCHIVER_LIBARCHIVE_PATCH_SHA256:STRING=${ANANARCHIVER_LIBARCHIVE_PATCH_SHA256}"
-    "-DANANARCHIVER_QT_PATCH_SHA256:STRING=${ANANARCHIVER_QT_PATCH_SHA256}"
-    "-DANANARCHIVER_QTBASE_REVISION:STRING=${ANANARCHIVER_QTBASE_REVISION}"
     "-DBUILD_TESTING:BOOL=${BUILD_TESTING}")
 if(CMAKE_PREFIX_PATH)
     string(REPLACE ";" "|" developer_prefix_path "${CMAKE_PREFIX_PATH}")
     list(APPEND application_arguments "-DCMAKE_PREFIX_PATH:STRING=${developer_prefix_path}")
-endif()
-if(ANDROID AND DEFINED QT_ANDROID_DEPLOYMENT_TYPE)
-    list(APPEND application_arguments
-        "-DQT_ANDROID_DEPLOYMENT_TYPE:STRING=${QT_ANDROID_DEPLOYMENT_TYPE}")
 endif()
 ExternalProject_Add(ananarchiver
     SOURCE_DIR "${PROJECT_SOURCE_DIR}"

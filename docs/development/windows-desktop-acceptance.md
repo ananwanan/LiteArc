@@ -13,7 +13,7 @@
 
 ```powershell
 ./scripts/Invoke-Msvc.ps1 cmake -S . -B out/build/windows-closeout -G Ninja `
-  -DCMAKE_BUILD_TYPE=Release -DANANARCHIVER_BUILD_QT=OFF `
+  -DCMAKE_BUILD_TYPE=Release `
   -DANANARCHIVER_BUILD_C_API=ON -DBUILD_TESTING=ON -DANANARCHIVER_SUPERBUILD=ON
 ./scripts/Invoke-Msvc.ps1 cmake --build out/build/windows-closeout --parallel 4
 ctest --test-dir out/build/windows-closeout/application --output-on-failure

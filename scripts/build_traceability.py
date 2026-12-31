@@ -32,7 +32,7 @@ def write_json(path: Path, value: dict) -> None:
 
 
 def source_dependencies(config: dict) -> tuple[dict | None, list[dict]]:
-    if config["system_backend"] and not config["source_qt"]:
+    if config["system_backend"]:
         return None, []
     path = Path(config["manifest"])
     if not path.is_file():
@@ -44,17 +44,8 @@ def source_dependencies(config: dict) -> tuple[dict | None, list[dict]]:
         raise ValueError("Unsupported dependency resolution schema")
     arguments = [sys.executable, str(Path(config["root"]) / "scripts/resolve-dependencies.py"),
                  "--root", config["root"], "--replay-manifest", str(path), "--verify"]
-    if config["source_qt"]:
-        arguments.append("--qt")
-    else:
-        arguments.append("--core-only")
     subprocess.run(arguments, check=True)
-    selected = []
-    for entry in manifest["dependencies"]:
-        is_qt = entry["path"] == "third_party/qt" or entry["path"].startswith("third_party/qt/") or entry["path"] == "third_party/vulkan-headers"
-        if (is_qt and config["source_qt"]) or (not is_qt and not config["system_backend"]):
-            selected.append(entry)
-    return manifest, selected
+    return manifest, manifest["dependencies"]
 
 
 def identity(config: dict, dependencies: list[dict]) -> dict:
@@ -92,46 +83,6 @@ def assert_same(previous: dict, current: dict, location: Path, *, subset: bool =
         matches = previous == current
     if not matches:
         raise ValueError(f"Resolved sources or toolchain differ from {location}. Use a new build directory and dependency prefix; an old binary must not be labelled with new source revisions.")
-
-
-def qt_build_identity(config: dict, dependencies: list[dict]) -> dict:
-    # Qt never links the archive backend. Its reusable source cache is bound to
-    # Qt's source commits and actual compilation options, independently of a
-    # libarchive update or a descriptive manifest schema change.
-    entries = [entry for entry in dependencies if entry["path"] == "third_party/qt"
-               or entry["path"].startswith("third_party/qt/") or entry["path"] == "third_party/vulkan-headers"]
-    return {"dependencies": sorted(({"path": entry["path"], "url": entry.get("url", entry.get("source")),
-                                     "revision": entry["revision"]} for entry in entries), key=lambda row: row["path"]),
-            "toolchain": config["toolchain"], "options": config.get("qt_options", [])}
-
-
-def validate_qt_cache(config: dict, previous: dict, current: dict, cache_directory: Path) -> None:
-    old_sources = qt_build_identity({"toolchain": previous["toolchain"]}, previous["dependencies"])
-    if old_sources["dependencies"] != current["dependencies"] or previous["toolchain"] != current["toolchain"]:
-        raise ValueError("The shared Qt build belongs to different sources or compiler options. Select a new Qt build directory.")
-    if "options" in previous:
-        if previous["options"] != current["options"]:
-            raise ValueError("The shared Qt build uses different Qt options. Select a new Qt build directory.")
-        return
-    # Upgrade our earlier source-cache record only when the completed CMake
-    # configuration proves every requested Qt option. Never infer compilation
-    # options from installed headers or an unrecorded directory.
-    cache = {}
-    path = cache_directory / "CMakeCache.txt"
-    if not path.is_file():
-        raise ValueError("Qt cache migration requires its recorded CMake configuration")
-    for line in path.read_text(encoding="utf-8").splitlines():
-        match = re.match(r"([^#/:][^:]*):[^=]*=(.*)", line)
-        if match:
-            cache[match[1]] = match[2]
-    for option in current["options"]:
-        key, value = option[2:].split("=", 1)
-        key = key.split(":", 1)[0]
-        actual = cache.get(key)
-        if actual is None and key.startswith("FEATURE_"):
-            actual = cache.get("QT_" + key)
-        if actual != value.replace("|", ";"):
-            raise ValueError(f"Qt cache migration cannot prove option {key}; select a new Qt build directory.")
 
 
 def generated_source_files(root: Path) -> dict:
@@ -263,19 +214,12 @@ def build_record(config: dict, manifest: dict | None, dependencies: list[dict]) 
         "dependency_options": {"libarchive_cng": None if config["system_backend"] else config.get("libarchive_cng", True)},
     }
     backend = next((entry for entry in dependencies if entry["name"] == "libarchive"), None)
-    qt = next((entry for entry in dependencies if entry["name"] == "qt"), None)
     external_backend = next((entry for entry in external_libraries if entry["name"] == "libarchive"), None)
-    external_qt = next((entry for entry in external_libraries if entry["name"] == "Qt"), None)
     record.update({"project_version": config["application_version"],
                    "compiler_id": config["toolchain"]["cxx_compiler"]["id"],
                    "compiler_version": config["toolchain"]["cxx_compiler"]["version"],
                    "libarchive_version": (backend or external_backend or {}).get("version"),
-                   "libarchive_revision": (backend or {}).get("revision"),
-                   "qt_version": (qt or external_qt or {}).get("version"),
-                   "qt_source": "bundled-source" if qt else "explicit-developer-kit" if external_qt else "disabled"})
-    if config.get("qt_windows_patch_sha256"):
-        record["qt_windows_longpaths_sha256"] = config["qt_windows_patch_sha256"]
-        record["qtbase_revision"] = config["qtbase_revision"]
+                   "libarchive_revision": (backend or {}).get("revision")})
     if not config["system_backend"]:
         record["libarchive_compatibility_patch"] = {
             "path": "cmake/patches/libarchive-compatibility.patch",
@@ -305,15 +249,6 @@ def run(config: dict, operation: str) -> None:
         prefix = Path(config["prefix"])
         if prefix.exists() and any(prefix.iterdir()):
             raise ValueError("A nonempty dependency prefix has no source identity. Select a new empty dependency prefix.")
-    qt_state_path = None
-    if config["superbuild"] and config["source_qt"]:
-        qt_binary = Path(config["qt_build_binary"])
-        qt_state_path = qt_binary / "dependency-source.json"
-        qt_identity = qt_build_identity(config, dependencies)
-        if qt_state_path.exists():
-            validate_qt_cache(config, json.loads(qt_state_path.read_text(encoding="utf-8")), qt_identity, qt_binary)
-        elif qt_binary.exists() and any(qt_binary.iterdir()):
-            raise ValueError("An existing Qt build has no source identity. Select a new Qt build directory.")
     if dependencies and not config["superbuild"]:
         if not prefix_path.is_file():
             raise ValueError(f"Missing compiled dependency identity: {prefix_path}. Build dependencies through the superbuild first.")
@@ -323,20 +258,18 @@ def run(config: dict, operation: str) -> None:
         if config["superbuild"] and prefix_path.exists():
             assert_same(json.loads(prefix_path.read_text(encoding="utf-8")), current, prefix_path)
         write_json(state_path, current)
-        if qt_state_path:
-            write_json(qt_state_path, qt_identity)
     elif operation == "record-prefix":
         # Called only after all ExternalProject dependency builds/installations
         # succeed. A failed build never grants provenance to an old prefix.
         write_json(prefix_path, current)
         if manifest:
             write_json(prefix_path.parent / "resolved-dependencies.json",
-                       {**manifest, "includes_qt": config["source_qt"], "dependencies": dependencies})
+                       {**manifest, "dependencies": dependencies})
     elif operation == "record":
         write_json(Path(config["binary"]) / "dependency-provenance.json", build_record(config, manifest, dependencies))
         if manifest:
             write_json(Path(config["binary"]) / "resolved-dependencies.json",
-                       {**manifest, "includes_qt": config["source_qt"], "dependencies": dependencies})
+                       {**manifest, "dependencies": dependencies})
 
 
 def main() -> int:

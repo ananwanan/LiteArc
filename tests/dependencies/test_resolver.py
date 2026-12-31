@@ -48,13 +48,12 @@ class FakeGitHub:
 
 class PolicyTests(unittest.TestCase):
     def test_stable_filters_and_numeric_order(self):
-        for tag in ("v6.13.0-rc1", "6.13.0-beta", "v6.13.0alpha", "nightly", "v7.0.0", "v5.15.99"):
-            self.assertIsNone(resolver.stable_version("qt", tag))
-        self.assertGreater(resolver.stable_version("qt", "v6.12.0"), resolver.stable_version("qt", "v6.9.3"))
+        for tag in ("v6.13.0-rc1", "6.13.0-beta", "v6.13.0alpha", "nightly"):
+            self.assertIsNone(resolver.stable_version("zlib", tag))
+        self.assertGreater(resolver.stable_version("zlib", "v6.12.0"), resolver.stable_version("zlib", "v6.9.3"))
         self.assertEqual((1, 0, 8), resolver.stable_version("bzip2", "bzip2-1.0.8"))
         self.assertEqual((2, 7, 3), resolver.stable_version("expat", "R_2_7_3"))
         self.assertEqual((4, 2, 0), resolver.stable_version("mbedtls", "mbedtls-4.2.0"))
-        self.assertEqual((1, 4, 328, 1), resolver.stable_version("vulkan-headers", "vulkan-sdk-1.4.328.1"))
 
     def test_release_metadata_excludes_drafts_and_prereleases(self):
         rows = [{"tag_name": "v1.10.0"}, {"tag_name": "v1.11.0", "prerelease": True},
@@ -107,13 +106,6 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual("https://github.com/Mbed-TLS/mbedtls-framework.git", rows[1]["url"])
         self.assertTrue(all(row["selection"] == "coupled-gitlink" for row in rows))
 
-    def test_qt_resolves_only_requested_module_set(self):
-        parent = {"name": "qt", "path": "third_party/qt", "url": "https://github.com/qt/qt5.git", "revision": A}
-        content = "".join(f'[submodule "{name}"]\npath={name}\nurl=../{name}.git\n' for name in (*resolver.QT_MODULES, "qtwebengine"))
-        api = FakeGitHub(contents={("qt/qt5", A, ".gitmodules"): content},
-                          links={("qt/qt5", A): {name: B for name in (*resolver.QT_MODULES, "qtwebengine")}})
-        rows = resolver.resolve_coupled(parent, api, resolver.QT_MODULES)
-        self.assertEqual(set(resolver.QT_MODULES), {row["name"].split("/")[-1] for row in rows})
 
     def test_api_failure_cannot_silently_fallback(self):
         api = FakeGitHub()
@@ -239,7 +231,7 @@ class ReplayTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         shutil.copytree(self.baseline.name, self.root, dirs_exist_ok=True)
         self.rows = copy.deepcopy(self.baseline_rows)
-        self.manifest = {"schema_version": 1, "resolved_at": "2026-10-09T00:00:00+00:00", "includes_qt": False,
+        self.manifest = {"schema_version": 1, "resolved_at": "2026-10-09T00:00:00+00:00",
                          "dependencies": self.rows}
         self.stdout = contextlib.redirect_stdout(io.StringIO())
         self.stdout.__enter__()
@@ -348,7 +340,7 @@ class ReplayTests(unittest.TestCase):
         self.write_modules(self.root, self.rows)
         with patch.object(resolver, "select_source") as select:
             with self.assertRaisesRegex(resolver.ResolutionError, "upstream differs from project policy: libarchive"):
-                resolver.resolve(self.root, False, FakeGitHub())
+                resolver.resolve(self.root, FakeGitHub())
         select.assert_not_called()
         with patch.object(resolver, "initialize_checkout") as initialize:
             with self.assertRaisesRegex(resolver.ResolutionError, "upstream differs from project policy: libarchive"):
@@ -395,27 +387,6 @@ class ReplayTests(unittest.TestCase):
         self.assertTrue((path / ".git").is_file())
         self.assertEqual("original\n", (path / "source.txt").read_text(encoding="utf-8"))
 
-    def test_core_only_replay_preserves_complete_qt_manifest(self):
-        qt = {"name": "qt", "path": "third_party/qt", "url": "https://github.com/qt/qt5.git",
-              "version": "6.12.0", "ref": "refs/tags/v6.12.0", "revision": A,
-              "selection": "stable-tag", "metadata_source": "https://github.com/qt/qt5/tags"}
-        vulkan = {**qt, "name": "vulkan-headers", "path": "third_party/vulkan-headers",
-                  "url": "https://github.com/KhronosGroup/Vulkan-Headers.git", "version": "1.4.1", "revision": C}
-        self.rows.append(qt)
-        for name in resolver.QT_MODULES:
-            self.rows.append({**qt, "name": "qt/" + name, "path": "third_party/qt/" + name,
-                              "url": "https://github.com/qt/" + name + ".git", "revision": B,
-                              "ref": B, "version": "git-" + B[:12],
-                              "selection": "coupled-gitlink", "coupled_to": "qt"})
-        self.rows.append(vulkan)
-        self.write_modules(self.root, [row for row in self.rows if not row.get("coupled_to")])
-        self.manifest["includes_qt"] = True
-        source, output = self.root / "full.json", self.root / "replayed.json"
-        resolver.atomic_write_manifest(source, self.manifest)
-        self.assertEqual(0, resolver.main(["--root", str(self.root), "--offline", "--core-only",
-                                          "--replay-manifest", str(source), "--manifest", str(output)]))
-        self.assertEqual(self.manifest, json.loads(output.read_text(encoding="utf-8")))
-        self.assertFalse((self.root / "third_party/qt/.git").exists())
 
     def test_verify_is_read_only_offline_and_never_writes_output(self):
         source, output = self.root / "full.json", self.root / "must-not-exist.json"
@@ -431,9 +402,20 @@ class ReplayTests(unittest.TestCase):
         with patch.object(resolver.GitHub, "request", side_effect=AssertionError("Network forbidden")), \
                 patch.object(resolver, "git", side_effect=reads_only), \
                 patch.object(resolver, "atomic_write_manifest", side_effect=AssertionError("Write forbidden")):
-            self.assertEqual(0, resolver.main(["--root", str(self.root), "--verify", "--core-only",
+            self.assertEqual(0, resolver.main(["--root", str(self.root), "--verify",
                                               "--replay-manifest", str(source), "--manifest", str(output)]))
         self.assertFalse(output.exists())
+
+    def test_manifest_rejects_retired_frontend_sources(self):
+        for name, upstream in (("qt", "qt/qt5"), ("vulkan-headers", "KhronosGroup/Vulkan-Headers")):
+            with self.subTest(name=name):
+                manifest = copy.deepcopy(self.manifest)
+                manifest["dependencies"].append({
+                    **self.rows[0], "name": name, "path": "third_party/" + name,
+                    "url": "https://github.com/" + upstream + ".git",
+                })
+                with self.assertRaisesRegex(resolver.ResolutionError, "Unexpected top-level dependency"):
+                    resolver.validate_manifest(manifest, self.root)
 
     def test_verify_rejects_forged_versions_and_dirty_sources(self):
         invalid = copy.deepcopy(self.manifest)
@@ -578,7 +560,7 @@ class FreshReplayTests(unittest.TestCase):
             # The application's historical gitlink is deliberately unavailable.
             resolver.git("update-index", "--add", "--cacheinfo", f"160000,{A},third_party/mbedtls", cwd=root)
             resolver.git("-c", "user.name=Resolver Tests", "-c", "user.email=resolver@example.invalid", "commit", "-m", "historical unavailable gitlink", cwd=root)
-            manifest = {"schema_version": 1, "resolved_at": NOW, "includes_qt": False, "dependencies": rows}
+            manifest = {"schema_version": 1, "resolved_at": NOW, "dependencies": rows}
             source, output = base / "input.json", root / "out/resolved.json"
             resolver.atomic_write_manifest(source, manifest)
             for row in rows:
@@ -601,7 +583,7 @@ class FreshReplayTests(unittest.TestCase):
                 self.assertEqual(0, result, diagnostics.getvalue())
                 original_record = output.read_bytes()
                 with patch.object(resolver, "atomic_write_manifest", side_effect=AssertionError("Verify must not write")):
-                    result = resolver.main(["--root", str(root), "--core-only", "--verify", "--replay-manifest", str(output)])
+                    result = resolver.main(["--root", str(root),  "--verify", "--replay-manifest", str(output)])
                 self.assertEqual(0, result, diagnostics.getvalue())
                 self.assertEqual(original_record, output.read_bytes())
             self.assertEqual([row["revision"] for row in rows], fetched)

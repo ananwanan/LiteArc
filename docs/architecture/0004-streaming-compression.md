@@ -1,5 +1,11 @@
 # Streaming creation and atomic output (M3)
 
+> Mainline status: Qt implementation details below describe the historical baseline,
+> not current mainline files. Qt was retired under [ADR 0008](0008-retire-qt.md).
+> Current Flutter implementation and acceptance are documented in
+> [the development guide](../development/flutter.md) and ADR 0007.
+
+
 > Frontend update (2026-11-05): the C++ writer and atomic-output contract are
 > retained. Flutter must call existing Application operations through the planned
 > C ABI; see [ADR 0007](0007-flutter-frontend.md). Qt dialog behavior below is the

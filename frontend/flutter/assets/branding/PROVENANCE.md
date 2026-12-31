@@ -1,41 +1,20 @@
 # Application icon
 
-> Frontend migration (2026-11-05): this original LiteArc artwork remains the
-> shared product asset for Flutter. The resource URLs and platform paths below
-> describe its existing Qt integration. Flutter must reuse/export the original
-> artwork with its provenance and notices, then verify its own platform bundles;
-> it must not claim the QML embedding already applies to Flutter. See
-> [ADR 0007](../../../../docs/architecture/0007-flutter-frontend.md).
-> The original generation prompt is historical and remains unchanged.
+`ananarchiver.png` is the original 1254 × 1254 RGBA LiteArc application artwork,
+generated with the built-in `image_gen` tool, `transparent_background: true`,
+and no reference images. Its blue archive container and amber zipper contain
+no text or third-party branding. Platform exports resize the artwork and preserve
+transparency; builds consume committed assets without image generation tools.
 
-`ananarchiver.png` is the original application icon, now used by 轻匣 (LiteArc).
-The compatibility asset filenames and resource URLs remain unchanged. The icon
-was generated with the built-in `image_gen` tool in built-in mode, with
-`transparent_background: true`; no reference images were used. The selected
-1254 × 1254 PNG is stored at its original resolution with its generated RGBA alpha
-channel preserved. Platform icon containers are derived from this source.
+Current Flutter assets:
 
-The blue archive container and amber zipper are intended to stay recognizable at
-small desktop icon sizes. The artwork contains no text or third-party branding.
+- `assets/branding/ananarchiver.png`: application and About image.
+- `windows/runner/resources/app_icon.ico`: native Windows executable icon.
+- `macos/Runner/Assets.xcassets/AppIcon.appiconset/`: macOS app icons.
+- `assets/icons/`: original SVG UI icons and their `LICENSE.txt`.
 
-## Platform assets
-
-- `ananarchiver.png`: original RGBA image, embedded at
-  `qrc:/branding/ananarchiver.png` for the window and About dialog.
-- `ananarchiver.ico`: PNG-backed Windows icon frames at 16, 24, 32, 48, 64,
-  128 and 256 pixels, embedded into the executable's native resources.
-- `ananarchiver.icns`: macOS icon frames at 16 through 1024 pixels, including
-  Retina representations, copied into the app bundle's Resources directory.
-- `../../android/res/`: Android adaptive launcher icon and five fallback bitmap
-  densities, exported from the same artwork with `scripts/export_android_icons.py`
-  (Pillow required only to refresh exports). The adaptive foreground uses a
-  108 dp layer with the artwork inside the central 66 dp safe area so launcher
-  masks do not cut off the archive box or zipper. The manifest's icon and round
-  icon both reference this resource.
-
-Platform exports only resize the generated artwork and preserve transparency.
-The committed exports are consumed directly; building the application does not
-require an image-generation or image-conversion dependency.
+Paths above are relative to `frontend/flutter`, except the PNG beside this file.
+The historical Qt resource paths and Android exports live only in the baseline.
 
 ## Exact generation prompt
 

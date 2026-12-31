@@ -1,60 +1,23 @@
-# LiteArc build dependency plan
+# LiteArc build dependencies
 
-> Frontend decision (2026-11-05): `main` develops Flutter; Qt is the preserved
-> baseline at `codex/qt-baseline-2026-11-05`. Native archive source policy remains
-> active. Qt-specific resolver, build and CI details below describe existing
-> tooling; they do not imply a completed Flutter dependency/build integration.
+Flutter/Dart is the only mainline frontend. Qt and Vulkan-Headers are no longer
+submodules or build dependencies; historical instructions live in the
+[Qt baseline](../docs/development/qt-baseline.md).
 
-## Flutter toolchain and dependencies (required, pending integration)
+Use the official latest stable Flutter SDK and bundled Dart, with compatible
+stable plugins. Record SDK/engine/Dart revisions, the application lockfile,
+platform SDK and compiler. Core/C ABI builds need no GUI SDK. Flutter runners
+invoke the same native CMake pipeline through `frontend/flutter/tool/build_native.py`.
 
-Use the official latest stable Flutter SDK with its bundled Dart. Select latest
-compatible stable plugins for the target platforms; report incompatibilities
-rather than silently downgrading. Record Flutter SDK/engine revisions, Dart,
-plugin resolution/lockfile, platform SDK and native toolchain with each build.
-Commit the application's pubspec.lock when the Flutter app is created, then
-update it during future dependency resolution under the latest-stable policy.
+## Native sources
 
-The Flutter SDK is an explicitly selected toolchain, not an additional Qt
-supermodule. Build `ananarchiver_c_api` and backend/codecs using existing CMake
-source resolution/provenance; integrate through a build hook or platform runner.
-Do not add another archive parser, codec source graph or untracked system
-libarchive. Core/C ABI builds must not require Qt, Flutter or Dart runtimes.
-
-Flutter release bundles include only their actual runtime/native plugins,
-backend and license notices. Record engine/plugin transitive notices and SDK
-origins as well as the existing native dependencies. Historical Qt provenance
-cannot identify a new Flutter binary. See
-[ADR 0007](../docs/architecture/0007-flutter-frontend.md) for ABI and release gates.
-
-## Native source policy and retained Qt tooling
-
-Use the latest stable release from each dependency's designated upstream when
-initializing or updating sources. Do not prescribe a fixed historical version,
-tag, or commit. Exclude alpha, beta, RC, and nightly builds by default. If a
-project has no maintained releases, use its upstream default branch's latest
-commit. The libarchive upstream is the official libarchive/libarchive repository;
-select its latest stable release.
-
-Resolve all sources before compiling and use that resolved source set throughout
-one build. Record source URLs, actual versions, tags where available, commits,
-and resolution time for diagnostics and reproduction of that build. These
-records do not prevent selecting newer versions on the next dependency update.
-Report resolution or compatibility failures explicitly; do not silently fall
-back to an older version while claiming to use the latest.
-
-All archive dependencies are Git submodules. The default CMake superbuild compiles
-them into `out/build/<preset>/dependencies/install`; it does not select a codec
-from the machine's package search path. Qt is also a Git supermodule and is
-built from source for the `desktop-release` preset. Its own bundled third-party
-sources (PCRE2, FreeType, HarfBuzz, image codecs, shader compiler, and others) are
-selected as part of the latest Qt release's matching module set. Do not update
-those nested components independently of that Qt release. Mbed TLS's framework
-submodule likewise follows the selected Mbed TLS release.
-
-The source Qt build includes the Basic Quick Controls style used by this frontend;
-unneeded alternate style modules are disabled. Its default build directory is
-the shorter `out/build/<preset>/qt`, adjustable with
-`ANANARCHIVER_QT_BUILD_DIRECTORY`, to leave room for generated MSVC object names.
+Resolve the latest stable version from each designated upstream when initializing
+or updating dependencies. Exclude drafts/prereleases; use stable tags where the
+project releases by tag, or the default branch when no maintained release exists.
+Resolve once before building, record actual versions/revisions and resolution time,
+and replay that snapshot for the build. Do not silently downgrade on failures.
+Gitlinks and manifests record one resolution, not a permanent version policy.
+Mbed TLS nested sources follow their parent release's gitlinks.
 
 | Submodule | Upstream | Selection policy | Purpose |
 | --- | --- | --- | --- |
@@ -66,98 +29,47 @@ the shorter `out/build/<preset>/qt`, adjustable with
 | LZ4 | [lz4/lz4](https://github.com/lz4/lz4) | Latest stable release | LZ4 |
 | Expat | [libexpat/libexpat](https://github.com/libexpat/libexpat) | Latest stable release | XAR XML metadata |
 | Mbed TLS | [Mbed-TLS/mbedtls](https://github.com/Mbed-TLS/mbedtls) | Latest stable release with its matching framework submodule | AES / cryptographic digests without a system OpenSSL dependency |
-| Qt supermodule | [qt/qt5](https://github.com/qt/qt5) | Latest stable Qt 6 release with matching qtbase, qtshadertools, qtdeclarative, and qtsvg modules | Legacy Qt frontend source build |
-| Vulkan-Headers | [KhronosGroup/Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Latest stable release | Qt's Vulkan API headers; no Vulkan SDK library is linked |
 
-## Source resolution and replay
-
-`scripts/resolve-dependencies.py` queries the designated upstream release
-metadata, excludes drafts and prereleases, and selects the latest stable version.
-For projects publishing releases as Git tags instead of GitHub Releases, it
-recognizes the upstream's stable version tags. A fork's inherited tags do not
-count as independent maintained releases.
-For an upstream without independently maintained releases, it selects the latest
-default-branch commit. Repository gitlinks record the last resolved checkout;
-they do not control a new online resolution. Source selection finishes before
-checkout or compilation. Dirty checkouts and metadata, download, or compatibility
-failures are errors; the script does not silently downgrade a dependency.
-
-Resolve and initialize only the required sources (avoids cloning all of Qt):
+## Initialize, replay and build
 
 ```sh
 cmake -P scripts/init-dependencies.cmake
-cmake -DANANARCHIVER_INIT_QT=ON -P scripts/init-dependencies.cmake
+cmake --preset core-release
+cmake --build --preset core-release
+ctest --preset core-release
 ```
 
-The CMake script invokes Python 3.10 or newer. The first command initializes the
-archive dependencies. The second additionally initializes the Qt supermodule,
-the four Qt modules, their selected nested sources, and Vulkan-Headers. Mbed TLS
-framework and Qt child commits come from the selected parent's Git tree rather
-than another latest-version query.
+Windows outside a Developer Shell uses `scripts/Invoke-Msvc.ps1` for CMake.
+The default superbuild builds backend/codecs from source into its own dependency
+prefix. `core-debug` and `core-sanitizers` remain available. Flutter development
+and Windows packaging instructions are linked from the root README.
 
-For CI or a review before checkout, resolve a complete source set once and replay
-it in every build:
+To replay an existing backend-only snapshot without selecting newer releases:
 
 ```sh
-python scripts/resolve-dependencies.py --qt --resolve-only --manifest out/dependencies/selected.json
-python scripts/resolve-dependencies.py --qt --replay-manifest out/dependencies/selected.json
-python scripts/resolve-dependencies.py --qt --verify --replay-manifest out/dependencies/selected.json
+python scripts/resolve-dependencies.py --replay-manifest <manifest.json>
+python scripts/resolve-dependencies.py --verify --replay-manifest <manifest.json>
 ```
 
-The default output is `out/dependencies/resolved-dependencies.json`. The JSON
-schema records `schema_version`, UTC `resolved_at`, `includes_qt`, and a
-`dependencies` array. Each entry contains `name`, `path`, upstream `url`, actual
-`version`, selected `ref` and `revision`, selection policy, metadata source, and
-`coupled_to` for nested components. Preserve the manifest with release artifacts;
-it reproduces that build while a future online resolution still selects newer
-stable releases.
+Add `--offline` when all recorded commits are available locally. Use
+`--resolve-only --manifest <output.json>` to record a fresh upstream selection
+without changing checkouts. Replay refuses dirty/unrecorded local source changes.
+`--verify` performs read-only local checks. The old Qt and core-only switches are
+removed because every current native resolution is backend-only. Historical
+snapshots containing Qt are rejected; use the baseline checkout to replay them.
 
-`--offline` requires `--replay-manifest` and all selected commits already present
-locally. It makes no network requests and fails when a selected commit is
-missing. `--root` selects a different repository checkout; `--manifest` selects
-the output location. `--core-only` replays a full manifest's archive sources
-without downloading Qt or Vulkan sources, preserving the selected Qt metadata
-for checking an explicit developer kit. The CMake wrapper accepts
-`ANANARCHIVER_DEPENDENCY_REPLAY_MANIFEST`, `ANANARCHIVER_DEPENDENCY_MANIFEST`,
-`ANANARCHIVER_DEPENDENCY_OFFLINE`, `ANANARCHIVER_DEPENDENCY_CORE_ONLY`,
-`ANANARCHIVER_DEPENDENCY_RESOLVE_ONLY`, `ANANARCHIVER_DEPENDENCY_VERIFY`, and
-`ANANARCHIVER_PYTHON_EXECUTABLE`.
-Use an environment `GITHUB_TOKEN` when the upstream API requires a higher rate
-limit; credentials are not recorded in manifests or logs.
+Source/toolchain/compile-option/build-recipe identities bind both the build
+directory and compiled prefix. Qt retirement changes the recipe: use new build
+directories and prefixes, without modifying old identities to bypass verification.
+`ANANARCHIVER_USE_SYSTEM_LIBARCHIVE=ON` remains an explicit developer option and
+records the selected system library separately. Official builds use bundled sources.
 
-`--verify` checks the recorded graph, origins, source versions, revisions, and
-local modifications without network access, checkout operations, or manifest
-writes. It requires `--replay-manifest`; use `--core-only` for a full manifest
-whose Qt sources are intentionally omitted. The offline resolver/provenance
-regression suite runs with
-`python -m unittest discover -s tests/dependencies -p 'test_*.py' -v`.
-
-CMake verifies checked-out sources against the manifest before building and
-copies the actual selected subset to each build's `resolved-dependencies.json`.
-`dependency-provenance.json` additionally records project, compiler, libarchive,
-and Qt information; installation preserves these files under
-`share/AnAnArchiver`. Existing reports in `docs/validation` remain historical
-evidence for the source revisions and platforms actually tested there.
-Sources are verified again before compilation. Source, toolchain, compile-option,
-and build-adapter identities bind the build directory and installed dependency
-prefix; incompatible identities require a fresh build directory/prefix, and
-unidentified old libraries cannot acquire new revision metadata. Resolution-time
-changes alone do not invalidate unchanged sources. Final provenance is recorded
-after production targets succeed, including actual source-generator versions.
-
-Automatic CI triggers are currently disabled; the retained manual Core/Qt
-workflow has a single resolution job and replays its uploaded manifest for the Core
-compiler matrix, sanitizers, and Windows Qt desktop job. The desktop job builds
-the exact resolved Qt release and its matching modules through `desktop-release`,
-then runs production QML, archive flows, drag tests, lint, and executable smoke
-tests. Core and sanitizer jobs omit Qt source downloads with `--core-only` while
-preserving the original selected manifest.
-Offline dependency-tool regressions run independently on Windows and Linux.
-Replay is followed by pure local verification; each build preserves available
-provenance, configure metadata, JUnit/CTest output, and dependency logs on failure.
+The manual Core CI resolves once for its compiler/sanitizer matrix; the Flutter
+Windows candidate workflow covers its own source resolution and native/UI pipeline.
+No Qt jobs or source downloads remain in mainline CI.
 
 When an upstream release changes an API before the archive backend adapts to it,
-compatibility fixes belong to the backend rather than the Qt frontend. The build
+compatibility fixes belong to the backend rather than the frontend. The build
 obtains libarchive's latest stable release from its official repository.
 `cmake/PrepareLibarchive.cmake` exports the verified official revision with
 `git archive` and applies `cmake/patches/libarchive-compatibility.patch` only to
@@ -200,26 +112,8 @@ The zlib adapter avoids source-header mutation during dependency configuration.
 The current bzip2 source uses the project's CMake build adapter. Codec source code stays
 in its original submodule.
 
-An existing Qt kit is available only through the explicit `desktop-developer`
-preset and `QTDIR`. `ANANARCHIVER_USE_SYSTEM_LIBARCHIVE=ON` is a separate developer
-escape hatch; record that selected backend's source and version separately.
 
-CMake, Ninja/Make, the C/C++ compiler, and operating-system SDK/display APIs are
-build tools and platform prerequisites. Prefer their latest stable versions that
-support the target platform and C++23. Minimum compatibility requirements in
-CMake are lower bounds, not fixed dependency versions. Linux Qt needs the platform's X11/XCB or
-Wayland development packages; macOS uses the Xcode SDK; Windows uses the Windows
-SDK. These platform interfaces are not copied into the application repository.
-Optional networking, ICU, CUPS, D-Bus, system image codecs, libxml2, ACL/XAttr,
-PCRE, and external archive helper programs are not required by this milestone.
-Expat and Mbed TLS keep XAR and encrypted ZIP capabilities available in the
-bundled archive backend. Reader/writer format limitations still follow libarchive.
-
-Upstream licenses are retained in each submodule. Refer to their `LICENSE`,
-`COPYING`, and Qt `LICENSES/` files for the components being distributed.
-
-The application help menu shows each component's actual build version and Git
-revision when recorded, together with its source repository. These values come
-from the verified build identity and configuration shared with final provenance, so a later
-submodule update cannot relabel an existing binary. The application is branded
-as 轻匣 / LiteArc; `share/AnAnArchiver` remains the compatibility data location.
+Use supported current C++23 compilers, CMake, Ninja, Python and platform SDKs.
+Keep all upstream LICENSE/COPYING notices for distributed components. Flutter's
+`litearc-build` records and license views describe the actual native and Flutter
+payload. `share/AnAnArchiver` remains the compatibility data location.

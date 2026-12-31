@@ -25,7 +25,7 @@ class BuildTraceabilityTests(unittest.TestCase):
         self.config = {
             "root": str(root), "binary": str(root / "build"), "prefix": str(root / "prefix"),
             "manifest": str(root / "resolution.json"), "superbuild": True,
-            "source_qt": False, "system_backend": False, "application_version": "1.0.0",
+            "system_backend": False, "application_version": "1.0.0",
             "cmake_version": "current", "generator": "Ninja", "external_libraries": [],
             "toolchain": {"system": "test-host", "cxx_compiler": {"id": "test", "version": "1"}},
         }
@@ -154,41 +154,6 @@ class BuildTraceabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nonempty dependency prefix"):
             trace.run(self.config, "prepare")
 
-    def test_an_existing_shared_qt_build_requires_provenance(self):
-        self.config["source_qt"] = True
-        self.config["qt_build_binary"] = str(Path(self.temporary.name) / "shared-qt")
-        qt_build = Path(self.config["qt_build_binary"])
-        qt_build.mkdir()
-        (qt_build / "CMakeCache.txt").write_text("old kit", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "existing Qt build"):
-            trace.run(self.config, "prepare")
-
-    def test_shared_qt_cache_does_not_depend_on_archive_backend_revisions(self):
-        qt = {"path": "third_party/qt", "url": "https://example.test/qt.git", "revision": "c" * 40}
-        previous = trace.qt_build_identity(self.config, [self.entry, qt])
-        self.entry["revision"] = "b" * 40
-        current = trace.qt_build_identity(self.config, [self.entry, qt])
-        trace.validate_qt_cache(self.config, previous, current, Path(self.temporary.name))
-
-    def test_shared_qt_cache_rejects_changed_qt_compilation_options(self):
-        self.config["qt_options"] = ["-DBUILD_SHARED_LIBS=ON"]
-        previous = trace.qt_build_identity(self.config, [])
-        self.config["qt_options"] = ["-DBUILD_SHARED_LIBS=OFF"]
-        current = trace.qt_build_identity(self.config, [])
-        with self.assertRaisesRegex(ValueError, "different Qt options"):
-            trace.validate_qt_cache(self.config, previous, current, Path(self.temporary.name))
-
-    def test_legacy_qt_record_requires_actual_cache_options_before_upgrade(self):
-        self.config["qt_options"] = ["-DFEATURE_system_png=OFF"]
-        qt = {"path": "third_party/qt", "url": "https://example.test/qt.git", "revision": "c" * 40}
-        current = trace.qt_build_identity(self.config, [qt])
-        previous = {"dependencies": [qt], "toolchain": self.config["toolchain"], "build_recipe": {}}
-        cache = Path(self.temporary.name) / "CMakeCache.txt"
-        cache.write_text("QT_FEATURE_system_png:BOOL=ON\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "cannot prove option"):
-            trace.validate_qt_cache(self.config, previous, current, cache.parent)
-        cache.write_text("QT_FEATURE_system_png:BOOL=OFF\n", encoding="utf-8")
-        trace.validate_qt_cache(self.config, previous, current, cache.parent)
 
     def test_prefix_from_other_sources_is_rejected(self):
         trace.run(self.config, "prepare")
@@ -199,7 +164,7 @@ class BuildTraceabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "new build directory"):
             trace.run(self.config, "prepare")
 
-    def test_application_accepts_matching_subset_of_a_source_qt_prefix(self):
+    def test_application_accepts_matching_subset_of_a_dependency_prefix(self):
         trace.run(self.config, "prepare")
         trace.run(self.config, "record-prefix")
         self.config["binary"] += "-application"
@@ -212,7 +177,7 @@ class BuildTraceabilityTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", root], check=True)
         subprocess.run(["git", "-C", root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.test",
                         "commit", "-q", "--allow-empty", "-m", "fixture"], check=True)
-        self.config["external_libraries"] = [{"name": "Qt", "selection": "developer-kit", "version": "6.99.1", "revision": None}]
+        self.config["external_libraries"] = [{"name": "fixture-library", "selection": "system", "version": "6.99.1", "revision": None}]
         trace.run(self.config, "prepare")
         trace.run(self.config, "record-prefix")
         self.config["superbuild"] = False
@@ -256,7 +221,7 @@ class GeneratedLibarchiveTraceabilityTests(unittest.TestCase):
                                     b"--- a/patched.txt\n+++ b/patched.txt\n@@ -1 +1 @@\n-original\n+compatible\n")
         self.patch_hash = hashlib.sha256(self.patch_path.read_bytes()).hexdigest()
         self.config = {"root": str(self.root), "binary": str(self.root / "build"), "prefix": str(self.root / "prefix"),
-                       "superbuild": True, "system_backend": False, "source_qt": False,
+                       "superbuild": True, "system_backend": False,
                        "libarchive_patch_sha256": self.patch_hash,
                        "toolchain": {"cxx_compiler": {"id": "fixture", "version": "1"}}}
         self.backend = {"name": "libarchive", "path": "third_party/libarchive", "revision": self.revision}

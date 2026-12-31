@@ -28,8 +28,8 @@ F1 已加入独立共享库 `ananarchiver_c_api`，包装现有异步打开、�
 Linux/macOS runner 已接线但尚未原生验证。** F4 现已接入真实解压全部/选中、密码重试、
 覆盖策略与本任务 Apply to all、实际进度/取消和 native capabilities 创建归档；
 Windows 证据见 [F4 验证记录](docs/validation/2026-11-06-flutter-operations.md)。
-`frontend/qt` 仍是迁移回归对照。现有 Qt 源码、CMake 预设、
-打包脚本和历史测试暂留作对照，不能作为 Flutter 的完成或验收证据。
+主线已移除 Qt 前端、依赖与专用构建/打包入口，旧版仅在基线分支保留。
+清理范围见 [ADR 0008](docs/architecture/0008-retire-qt.md)；历史测试不作为 Flutter 验收证据。
 
 完整需求见 [AGENTS.md](AGENTS.md)，决策与验收见
 [Flutter 前端 ADR](docs/architecture/0007-flutter-frontend.md)，其他文档见
@@ -51,7 +51,6 @@ src/application/          归档服务、任务、按需扫描、公共 metadata
 include/ananarchiver/c_api/ ABI v1 公共 C 头文件
 src/c_api/                C ABI、结果所有权与异步清理
 frontend/flutter/         Flutter app、独立 FFI package、平台 runner/adapter 与测试
-frontend/qt/              现有 Qt 基线，迁移期保留
 tests/                    Core / Archive / Application / Security / C ABI 回归
 third_party/              原生依赖源码与来源记录
 docs/                     架构、开发说明、分平台发布与历史证据
@@ -120,14 +119,14 @@ Core 构建默认同时生成 `ananarchiver_c_api`；可通过
 `ANANARCHIVER_BUILD_C_API=OFF` 关闭。接口、线程规则、限制和消费示例见
 [C ABI 开发说明](docs/development/c-api.md) 与 [公共 metadata 浏览](docs/development/metadata-browsing.md)。
 此共享库无需 Qt、Flutter 或 Dart SDK。
-完整 Qt 构建、依赖重放、桌面操作、Android APK 与历史限制统一见
-[Qt 基线开发说明](docs/development/qt-baseline.md)。现有 `desktop-release`、
-`desktop-developer`、`Package-*` 和 `Build-Android.ps1` 仍服务 Qt；Flutter 的
-归档浏览可按 [Flutter 开发说明](docs/development/flutter.md) 构建，安装器/正式打包继续在 F6 验收。
+Flutter 构建与测试见 [Flutter 开发说明](docs/development/flutter.md)，Windows 候选包使用
+`scripts/Package-Flutter-Windows.ps1`。旧版构建请在独立工作树中按
+[Qt 基线说明](docs/development/qt-baseline.md) 操作。清理后的构建需使用新的 native
+构建目录及依赖 prefix；旧缓存的来源校验会拒绝变化后的构建配方。
 
-GitHub Actions 的自动触发目前暂停，保留的手动作业仍是 Core/Qt 基线。
-Flutter 迁移需增加 C ABI、Dart format/analyze、binding/widget/integration tests
-与各平台 Release 流程，不将已有 Qt CI 状态当作 Flutter 验收。
+GitHub Actions 保持手动触发：`build.yml` 覆盖原生依赖工具、Core/C ABI 编译器矩阵
+和 sanitizers；`flutter-ci.yml` 覆盖 Flutter Windows 分析、测试与候选包。
+Qt 作业已移除，Linux/macOS Flutter 原生验收仍待完成。
 
 性能以同一 backend、codec 参数和数据的 Release 构建对照：首屏时间、100k/1M
 条目下的峰值内存、滚动帧时间、查询延迟、取消响应、启动及包体积，均需实测。
@@ -140,7 +139,6 @@ Flutter 迁移需增加 C ABI、Dart format/analyze、binding/widget/integration
 `share/AnAnArchiver` 数据位置。Flutter 迁移需明确旧主题/最近记录的迁移策略，
 复用原图标和许可证，重新验证系统打开、长路径、安装升级、签名和平台权限。
 
-现有发布说明分别描述 [Windows](packaging/windows/README.md)、
-[Linux](packaging/linux/README.md)、[macOS](packaging/macos/README.md) 的 Qt 基线；
-各页列出 Flutter 发布待办。用户界面、归档路径和 backend 错误按纯文本显示；
+发布说明分别描述 [Windows 候选包](packaging/windows/README.md)、
+[Linux](packaging/linux/README.md) 与 [macOS](packaging/macos/README.md) 的 Flutter 发布状态。用户界面、归档路径和 backend 错误按纯文本显示；
 密码不写入日志、设置、构建来源或 crash report。

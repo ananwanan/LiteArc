@@ -22,19 +22,16 @@ import urllib.parse
 import urllib.request
 
 CORE = ("libarchive", "zlib", "bzip2", "xz", "zstd", "lz4", "expat", "mbedtls")
-QT_MODULES = ("qtbase", "qtshadertools", "qtdeclarative", "qtsvg")
 UPSTREAMS = {
     "libarchive": "libarchive/libarchive", "zlib": "madler/zlib",
     "bzip2": "libarchive/bzip2", "xz": "tukaani-project/xz",
     "zstd": "facebook/zstd", "lz4": "lz4/lz4", "expat": "libexpat/libexpat",
-    "mbedtls": "Mbed-TLS/mbedtls", "qt": "qt/qt5",
-    "vulkan-headers": "KhronosGroup/Vulkan-Headers",
+    "mbedtls": "Mbed-TLS/mbedtls",
 }
 TAG_PATTERNS = {
     "bzip2": r"(?:bzip2-|v)?(\d+)\.(\d+)\.(\d+)",
     "expat": r"(?:R_|v?)(\d+)[_.](\d+)[_.](\d+)",
     "mbedtls": r"(?:mbedtls-|v)?(\d+)\.(\d+)\.(\d+)",
-    "vulkan-headers": r"(?:v|vulkan-sdk-)?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?",
 }
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
@@ -58,7 +55,7 @@ def stable_version(name: str, tag: str) -> tuple[int, ...] | None:
     if not match:
         return None
     version = tuple(int(value) for value in match.groups() if value is not None)
-    return None if name == "qt" and version[0] != 6 else version
+    return version
 
 
 def choose_release(name: str, releases: list[dict]) -> dict | None:
@@ -167,7 +164,7 @@ class GitHub:
             raise ResolutionError(f"Invalid encoded source metadata: {repo}/{path}@{revision}") from error
 
     def gitlinks(self, repo: str, revision: str, modules: list[dict]) -> dict[str, str]:
-        # Avoid downloading a recursive Qt source tree merely to locate four gitlinks.
+        # Read only the source tree needed to verify coupled gitlinks.
         tree = self.request(f"https://api.github.com/repos/{repo}/git/trees/{revision}")[0]
         if not isinstance(tree, dict) or not isinstance(tree.get("tree"), list) or tree.get("truncated"):
             raise ResolutionError(f"Invalid or incomplete GitHub source tree: {repo}@{revision}")
@@ -241,15 +238,10 @@ def select_source(name: str, url: str, api: GitHub) -> dict:
     return result
 
 
-def resolve_coupled(parent: dict, api: GitHub, requested: tuple[str, ...] | None = None) -> list[dict]:
+def resolve_coupled(parent: dict, api: GitHub) -> list[dict]:
     repo = api.repo(parent["url"])
     text = api.content(repo, parent["revision"], ".gitmodules", missing_ok=True)
     modules = parse_gitmodules(text) if text else []
-    if requested is not None:
-        found = {module["path"] for module in modules}
-        if set(requested) - found:
-            raise ResolutionError(f"Missing coupled source modules for {parent['name']}: {set(requested) - found}")
-        modules = [module for module in modules if module["path"] in requested]
     if not modules:
         return []
     links = api.gitlinks(repo, parent["revision"], modules)
@@ -275,9 +267,9 @@ def resolve_coupled(parent: dict, api: GitHub, requested: tuple[str, ...] | None
     return result
 
 
-def validate_manifest(manifest: dict, root: Path, require_qt: bool = False) -> list[dict]:
+def validate_manifest(manifest: dict, root: Path) -> list[dict]:
     if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1 \
-            or not isinstance(manifest.get("includes_qt"), bool) or not isinstance(manifest.get("resolved_at"), str):
+            or not isinstance(manifest.get("resolved_at"), str):
         raise ResolutionError("Unsupported dependency manifest schema")
     try:
         value = manifest["resolved_at"]
@@ -286,14 +278,12 @@ def validate_manifest(manifest: dict, root: Path, require_qt: bool = False) -> l
             raise ValueError("UTC is required")
     except ValueError as error:
         raise ResolutionError("Manifest resolved_at must be a UTC ISO timestamp") from error
-    if require_qt and not manifest["includes_qt"]:
-        raise ResolutionError("Requested Qt sources are absent from replay manifest")
     rows = manifest.get("dependencies")
     if not isinstance(rows, list) or not rows:
         raise ResolutionError("Manifest contains no dependency source set")
     names, paths, by_name = set(), set(), {}
     root_modules = {module["path"]: module for module in parse_gitmodules((root / ".gitmodules").read_text(encoding="utf-8"))}
-    expected = set(CORE) | ({"qt", "vulkan-headers"} if manifest["includes_qt"] else set())
+    expected = set(CORE)
     for row in rows:
         fields = ("name", "path", "url", "version", "ref", "revision", "selection", "metadata_source")
         if not isinstance(row, dict) or any(not isinstance(row.get(key), str) or not row[key] for key in fields):
@@ -332,8 +322,6 @@ def validate_manifest(manifest: dict, root: Path, require_qt: bool = False) -> l
         by_name[row["name"]] = row
     if {row["name"] for row in rows if not row.get("coupled_to")} != expected:
         raise ResolutionError("Manifest does not contain complete requested source set")
-    if manifest["includes_qt"] and not {"qt/" + module for module in QT_MODULES}.issubset(names):
-        raise ResolutionError("Manifest omits matching Qt modules")
     return rows
 
 
@@ -404,9 +392,7 @@ def verify_coupling(row: dict, rows: list[dict], root: Path) -> None:
 
 def verify_coupled_set(row: dict, rows: list[dict], root: Path) -> None:
     modules = source_modules(root / row["path"], row["revision"])
-    if row["name"] == "qt":
-        modules = [module for module in modules if module["path"] in QT_MODULES]
-    elif row["name"] != "mbedtls" and not row.get("coupled_to"):
+    if row["name"] != "mbedtls" and not row.get("coupled_to"):
         return
     expected = {row["path"] + "/" + module["path"] for module in modules}
     recorded = {child["path"] for child in rows if child.get("coupled_to") == row["name"]}
@@ -441,11 +427,8 @@ def initialize_checkout(root: Path, row: dict, rows: list[dict]) -> Path:
     return target
 
 
-def apply_manifest(manifest: dict, root: Path, offline: bool = False, require_qt: bool = False,
-                   core_only: bool = False) -> None:
-    rows = validate_manifest(manifest, root, require_qt)
-    if core_only:
-        rows = [row for row in rows if row["name"].split("/")[0] in CORE]
+def apply_manifest(manifest: dict, root: Path, offline: bool = False) -> None:
+    rows = validate_manifest(manifest, root)
     visited: set[Path] = set()
     accepted = {(root / row["path"]).resolve(): row["revision"] for row in rows}
     # Check every existing target and its OLD nested checkouts before changing
@@ -515,11 +498,9 @@ def verify_source_version(row: dict, root: Path) -> None:
         raise ResolutionError(f"Recorded dependency version differs from selected source: {row['name']}")
 
 
-def verify_manifest(manifest: dict, root: Path, require_qt: bool = False, core_only: bool = False) -> None:
+def verify_manifest(manifest: dict, root: Path) -> None:
     """Read-only verification: never contacts upstream or changes HEAD/index/files."""
-    rows = validate_manifest(manifest, root, require_qt)
-    if core_only:
-        rows = [row for row in rows if row["name"].split("/")[0] in CORE]
+    rows = validate_manifest(manifest, root)
     visited: set[Path] = set()
     for row in rows:
         path = root / row["path"]
@@ -552,21 +533,19 @@ def atomic_write_manifest(path: Path, manifest: dict) -> None:
             temporary.unlink()
 
 
-def resolve(root: Path, include_qt: bool, api: GitHub) -> dict:
+def resolve(root: Path, api: GitHub) -> dict:
     modules = {module["path"]: module for module in parse_gitmodules((root / ".gitmodules").read_text(encoding="utf-8"))}
     rows = []
-    for name in CORE + (("qt", "vulkan-headers") if include_qt else ()):
+    for name in CORE:
         module = modules.get("third_party/" + name)
         if not module or canonical_url(module["url"]) != "https://github.com/" + UPSTREAMS[name]:
             raise ResolutionError(f"Dependency upstream differs from project policy: {name}")
         row = select_source(name, module["url"], api)
         rows.append(row)
-        if name == "qt":
-            rows.extend(resolve_coupled(row, api, QT_MODULES))
-        elif name == "mbedtls":
+        if name == "mbedtls":
             rows.extend(resolve_coupled(row, api))
     result = {"schema_version": 1, "resolved_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-              "includes_qt": include_qt, "dependencies": rows}
+              "dependencies": rows}
     validate_manifest(result, root)
     return result
 
@@ -574,8 +553,6 @@ def resolve(root: Path, include_qt: bool, api: GitHub) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
-    parser.add_argument("--qt", action="store_true", help="Include matching Qt source modules")
-    parser.add_argument("--core-only", action="store_true", help="Replay only archive sources while preserving the full manifest")
     parser.add_argument("--manifest", type=Path, help="Output record (default: ROOT/out/dependencies/resolved-dependencies.json)")
     parser.add_argument("--replay-manifest", type=Path, help="Use an exact previously resolved source set")
     parser.add_argument("--offline", action="store_true", help="Replay locally available commits without network access")
@@ -586,26 +563,22 @@ def main(argv: list[str] | None = None) -> int:
         root = args.root.resolve()
         if not repository_present(root) or Path(git("rev-parse", "--show-toplevel", cwd=root)).resolve() != root:
             raise ResolutionError(f"Dependency root must be the project Git checkout: {root}")
-        if args.qt and args.core_only:
-            raise ResolutionError("--qt cannot be combined with --core-only")
-        if args.core_only and not args.replay_manifest:
-            raise ResolutionError("--core-only requires --replay-manifest")
         if args.offline and not args.replay_manifest:
             raise ResolutionError("--offline requires --replay-manifest; latest selection requires network access")
         if args.verify and (not args.replay_manifest or args.resolve_only):
             raise ResolutionError("--verify requires --replay-manifest and cannot be combined with --resolve-only")
         if args.replay_manifest:
             manifest = json.loads(args.replay_manifest.read_text(encoding="utf-8"))
-            validate_manifest(manifest, root, args.qt)
+            validate_manifest(manifest, root)
         else:
-            manifest = resolve(root, args.qt, GitHub())
+            manifest = resolve(root, GitHub())
         if args.verify:
-            verify_manifest(manifest, root, args.qt, args.core_only)
+            verify_manifest(manifest, root)
             print(f"Verified dependency manifest: {args.replay_manifest.resolve()}")
             return 0
         if not args.resolve_only:
-            apply_manifest(manifest, root, args.offline, args.qt, args.core_only)
-            verify_manifest(manifest, root, args.qt, args.core_only)
+            apply_manifest(manifest, root, args.offline)
+            verify_manifest(manifest, root)
         output = args.manifest or root / "out/dependencies/resolved-dependencies.json"
         atomic_write_manifest(output.resolve(), manifest)
         print(f"Dependency manifest: {output.resolve()}")

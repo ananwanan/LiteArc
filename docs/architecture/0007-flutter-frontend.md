@@ -23,10 +23,9 @@ and [Windows evidence](../validation/2026-11-06-flutter-browsing.md). F4 connect
 extraction, capability-based creation, password/conflict interaction and cancellation;
 see [operation evidence](../validation/2026-11-06-flutter-operations.md). F5 adds desktop
 preferences/migration, recent records, task summaries, shortcuts and OS file
-transfer/open adapters; see [desktop evidence and limits](../validation/2026-11-07-flutter-desktop.md). Existing
-`frontend/qt`, desktop presets, packaging scripts and the manual Core/Qt CI
-workflow remain operational baseline code until their migration stages are
-implemented. Old Qt validation does not establish Flutter completion.
+transfer/open adapters; see [desktop evidence and limits](../validation/2026-11-07-flutter-desktop.md).
+[ADR 0008](0008-retire-qt.md) retires the Qt frontend, dependencies, build/package
+entry points and CI job from main. Old Qt validation does not establish Flutter completion.
 
 The preserved branch points to the complete pre-decision source snapshot. It is
 the reference for the existing Qt behavior; Flutter development stays on `main`.
@@ -93,7 +92,7 @@ best-effort cleanup of owned native buffers and prompt input state.
 
 F2 extracts directory construction, Unicode simple-case-folded search, sorting
 and selection mapping from Qt into the Qt-free Application `MetadataIndex` and
-`BrowserService`. Qt models now adapt that implementation. See
+`BrowserService`. The historical Qt adapter also used that implementation. See
 [shared metadata browsing](../development/metadata-browsing.md).
 Define Unicode comparison behavior explicitly while replacing `QString` helpers;
 include Chinese, Japanese, Korean, emoji and accented-name regressions.
@@ -163,7 +162,7 @@ runner. Reuse the managed native source resolver/provenance pipeline. Match
 architecture, PIC, symbol exports and MSVC runtime settings. Core-only builds
 do not acquire a Flutter SDK prerequisite. Flutter packages contain engine/AOT
 assets, the C ABI/backend, required plugins, licenses and actual build provenance;
-they do not depend on Qt. Existing `Package-*` scripts are Qt-only until adapted.
+they do not depend on Qt. Windows candidate packaging uses `Package-Flutter-Windows.ps1`; old Qt packagers are retired.
 
 Preserve LiteArc executable/distribution names, application IDs, settings and
 registration ownership, and `share/AnAnArchiver` compatibility metadata. Recheck
@@ -185,9 +184,9 @@ requirements to patch Flutter without evidence.
 
 Core tests remain mandatory. Add C ABI tests, Dart binding tests, widget tests
 and end-to-end tests with real archives; do not replace Core tests with GUI
-screenshots. CI currently has automatic triggers disabled and retained manual
-Core/Qt jobs. Implement Flutter format/analyze/test and native platform release
-jobs before reporting Flutter CI support; do not change trigger policy implicitly.
+screenshots. CI keeps manual triggers: native compiler/sanitizer checks in
+`build.yml`, Flutter Windows analysis/tests/candidate packaging in `flutter-ci.yml`.
+Other Flutter platform jobs remain pending; do not change trigger policy implicitly.
 
 Compare Qt baseline and Flutter Release builds using the same backend/codecs,
 settings and generated datasets. Measure startup/first usable view, 100k/1M
@@ -195,8 +194,9 @@ metadata peak memory, scrolling frame times, query latency, cancellation,
 archive throughput and package size. Do not assume a framework switch improves
 those metrics. Unsupported platform targets and incomplete checks stay explicit.
 
-Qt files may be retired from `main` only after the relevant Flutter behavior
-and release path are verified; the preserved baseline branch remains available.
+The original temporary retention condition is superseded by the maintainer
+decision in ADR 0008. Qt is removed from main while the baseline branch stays
+available; outstanding Flutter release/platform acceptance remains outstanding.
 
 ## Official references checked for this decision
 

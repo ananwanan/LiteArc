@@ -36,9 +36,11 @@ Windows 在 MSVC x64 Developer PowerShell 执行；非 Developer Shell 使用仓
 ../../scripts/Invoke-Msvc.ps1 flutter build windows --release
 ```
 
+Qt 清理改变了 native 构建配方；首次构建需使用新的 native 构建目录和依赖 prefix。
+旧 `frontend/flutter/build/native` 缓存应移开或通过 `flutter clean` 清理，不能改写来源记录冒充新构建。
 已有经校验原生依赖 prefix 可通过 `ANANARCHIVER_DEPENDENCY_PREFIX` 显式重放。
 不设置时 `tool/build_native.py` 使用现有 superbuild；设置时使用原有 provenance 校验的
-standalone pipeline。两者都强制 `ANANARCHIVER_BUILD_QT=OFF`，不另行解析 codec。
+standalone pipeline。主线 CMake 已无 Qt 构建入口，不另行解析 codec。
 不要把重放旧解析称为本轮重新获取最新 backend。失配直接失败，不回退系统库。
 
 Windows/Linux runner 的 `tool/native.cmake` 调用此脚本，并安装 C ABI 到包内相对位置；
@@ -50,7 +52,7 @@ macOS 使用 `flutter build macos --release`；这两条尚未在本轮宿主验
 
 Windows 可执行文件为 `build/windows/x64/runner/Release/LiteArc.exe`；无参数显示 Home，
 可传一个显式归档路径。Linux/macOS 的产品和 bundle 名称同样为 LiteArc，保留
-`com.ananwanan.AnAnArchiver` 应用身份。现有 `Package-*` 脚本仍仅适用于 Qt。
+`com.ananwanan.AnAnArchiver` 应用身份。Windows 候选包使用 `scripts/Package-Flutter-Windows.ps1`；其余平台打包仍待验收。
 F3 runner bundle 不是已完成安装器、签名、clean-machine CRT 或跨平台发布验收。
 
 包内 `litearc-build` 保存 native provenance/解析、Flutter SDK/engine/Dart、应用 lockfile、
@@ -219,7 +221,7 @@ UnsupportedFormat 作为普通输入，其余 IO/权限/损坏错误不吞掉。
 这是沿用 Core 的保守**源读取预算**，即使只选择小文件，较大源归档也可能被拒绝；普通
 解压保持原有预算。百万选择不会在 Dart 展开，超限明确失败并回滚。
 
-Qt TempFileManager 已抽离到无 Qt 的 Application，Qt 仅保留别名 adapter。创建/枚举在
+TempFileManager 位于不依赖 GUI 的 Application；旧 Qt 别名 adapter 已移除。创建/枚举在
 binding worker，删除/重试在 manager jthread，engine 最后在 binding worker 销毁/join。
 Windows 清理统一扩展长路径；store.lock 独占同一私有导出存储，避免另一进程删在途数据。
 准备完成但未交付的输出十分钟失效；页面变化使其失效并清理，准备中取消先等任务终态。

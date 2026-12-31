@@ -40,7 +40,7 @@ jobs:
       - name: Resolve the latest stable dependency set
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python scripts/resolve-dependencies.py --qt --resolve-only --manifest out/dependencies/resolved-dependencies.json
+        run: python scripts/resolve-dependencies.py --resolve-only --manifest out/dependencies/resolved-dependencies.json
       - name: Show selected source revisions
         shell: python
         run: |
@@ -130,9 +130,9 @@ jobs:
       - name: Replay resolved backend and codec sources
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python scripts/resolve-dependencies.py --core-only --replay-manifest out/dependencies/resolved-dependencies.json
+        run: python scripts/resolve-dependencies.py --replay-manifest out/dependencies/resolved-dependencies.json
       - name: Verify the replayed backend and codec sources offline
-        run: python scripts/resolve-dependencies.py --core-only --verify --replay-manifest out/dependencies/resolved-dependencies.json
+        run: python scripts/resolve-dependencies.py --verify --replay-manifest out/dependencies/resolved-dependencies.json
       - name: Configure Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -196,9 +196,9 @@ jobs:
       - name: Replay resolved sources
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python scripts/resolve-dependencies.py --core-only --replay-manifest out/dependencies/resolved-dependencies.json
+        run: python scripts/resolve-dependencies.py --replay-manifest out/dependencies/resolved-dependencies.json
       - name: Verify the replayed sources offline
-        run: python scripts/resolve-dependencies.py --core-only --verify --replay-manifest out/dependencies/resolved-dependencies.json
+        run: python scripts/resolve-dependencies.py --verify --replay-manifest out/dependencies/resolved-dependencies.json
       - run: cmake --preset core-sanitizers
       - run: cmake --build --preset core-sanitizers
       - run: ctest --test-dir out/build/core-sanitizers/application --output-on-failure --output-junit ctest-results.xml
@@ -216,98 +216,3 @@ jobs:
             out/build/core-sanitizers/application/ctest-results.xml
             out/build/core-sanitizers/**/Testing/Temporary/*.log
             out/build/core-sanitizers/*-prefix/src/*-stamp/*.log
-
-  desktop:
-    needs: resolve
-    runs-on: windows-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '>=3.10'
-          check-latest: true
-          allow-prereleases: false
-      - name: Install current stable build tools
-        run: python -m pip install --upgrade cmake ninja jinja2 jsonschema
-      - name: Locate Perl for source generation
-        shell: pwsh
-        run: |
-          $taskPerlCommand = Get-Command perl -ErrorAction SilentlyContinue
-          if ($taskPerlCommand) {
-              $taskPerl = $taskPerlCommand.Source
-          } else {
-              $taskGitRoot = Split-Path (Split-Path (Get-Command git).Source -Parent) -Parent
-              $taskPerl = Join-Path $taskGitRoot 'usr/bin/perl.exe'
-              if (-not (Test-Path -LiteralPath $taskPerl)) { throw 'Perl is required to build Mbed TLS sources' }
-              (Split-Path $taskPerl -Parent) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          }
-          & $taskPerl --version
-      - uses: actions/download-artifact@v8
-        with:
-          name: resolved-dependencies
-          path: out/dependencies
-      # Build the selected Qt source and matching child modules. This tests the
-      # release path without depending on binary-installer catalog timing.
-      - name: Replay resolved backend, codecs, and Qt sources
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python scripts/resolve-dependencies.py --qt --replay-manifest out/dependencies/resolved-dependencies.json
-      - name: Verify the replayed desktop source set offline
-        run: python scripts/resolve-dependencies.py --qt --verify --replay-manifest out/dependencies/resolved-dependencies.json
-      - name: Configure and build the desktop
-        shell: pwsh
-        run: |
-          ./scripts/Invoke-Msvc.ps1 cmake --preset desktop-release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/Invoke-Msvc.ps1 cmake --build --preset desktop-release
-      - name: Lint production QML
-        shell: pwsh
-        run: ./scripts/Invoke-Msvc.ps1 cmake --build out/build/desktop-release/application --target AnAnArchiver_qmllint
-      - name: Test Core and production Qt flows
-        shell: pwsh
-        run: ctest --test-dir out/build/desktop-release/application --output-on-failure --output-junit ctest-results.xml
-      - name: Smoke the desktop executable
-        shell: pwsh
-        env:
-          QT_QPA_PLATFORM: offscreen
-          QT_QUICK_BACKEND: software
-        run: ./scripts/Start-Desktop.ps1 out/build/desktop-release --smoke-test 500
-      - name: Package portable ZIP and current-user installer
-        shell: pwsh
-        run: ./scripts/Package-Windows.ps1 -BuildDirectory out/build/desktop-release -SkipBuild -BootstrapInstaller
-      - name: Verify failed-upgrade obsolete-file rollback
-        shell: pwsh
-        run: |
-          $taskPackage = Get-ChildItem out/artifacts/windows -Directory -Filter 'LiteArc-*-windows-x64' | Select-Object -First 1
-          $taskManifest = Get-Content (Join-Path $taskPackage.FullName 'package-manifest.json') -Raw | ConvertFrom-Json
-          ./scripts/Test-WindowsInstallerTransaction.ps1 -InstallerCompiler $taskManifest.installer_compiler.path -TemporaryRoot $env:RUNNER_TEMP -OutputDirectory out/artifacts/windows/upgrade-rollback-validation
-      - name: Build previous-version installer fixture and verify the release package
-        shell: pwsh
-        run: |
-          $taskPackage = Get-ChildItem out/artifacts/windows -Directory -Filter 'LiteArc-*-windows-x64' | Select-Object -First 1
-          $taskArtifacts = (Resolve-Path out/artifacts/windows).Path
-          ./scripts/New-WindowsUpgradeFixture.ps1 -PortableDirectory $taskPackage.FullName
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/Test-Package.ps1 -BuildDirectory out/build/desktop-release -PortableArchive ($taskPackage.FullName + '.zip') -InstallerPath (Join-Path $taskArtifacts 'LiteArc-0.9.0-windows-x64-upgrade-fixture-setup.exe') -UpgradeInstallerPath ($taskPackage.FullName + '-setup.exe') -TemporaryRoot $env:RUNNER_TEMP
-      - name: Preserve desktop revisions and test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: desktop-windows
-          path: |
-            out/dependencies/resolved-dependencies.json
-            out/build/desktop-release/**/resolved-dependencies.json
-            out/build/desktop-release/**/dependency-provenance.json
-            out/build/desktop-release/**/dependency-build.json
-            out/build/desktop-release/**/build-trace-config.json
-            out/build/desktop-release/application/ctest-results.xml
-            out/build/desktop-release/**/Testing/Temporary/*.log
-            out/build/desktop-release/*-prefix/src/*-stamp/*.log
-            out/artifacts/windows/*.zip
-            out/artifacts/windows/LiteArc-*-windows-x64-setup.exe
-            out/artifacts/windows/*-artifacts.json
-            out/artifacts/windows/package-validation/**
-            out/artifacts/windows/upgrade-rollback-validation/**

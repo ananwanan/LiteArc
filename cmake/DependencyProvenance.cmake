@@ -2,35 +2,6 @@ include_guard(GLOBAL)
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 set(ANANARCHIVER_DEPENDENCY_MANIFEST "${PROJECT_SOURCE_DIR}/out/dependencies/resolved-dependencies.json"
     CACHE FILEPATH "Resolved dependency snapshot produced by init-dependencies.cmake")
-set(ANANARCHIVER_QT_SOURCE_OPTIONS
-    -DBUILD_SHARED_LIBS=ON
-    "-DQT_BUILD_SUBMODULES:STRING=qtbase|qtshadertools|qtdeclarative|qtsvg"
-    -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DQT_BUILD_BENCHMARKS=OFF
-    -DQT_BUILD_TESTS_BY_DEFAULT=OFF -DFEATURE_openssl=OFF
-    -DFEATURE_system_zlib=OFF -DFEATURE_system_pcre2=OFF -DFEATURE_system_freetype=OFF
-    -DFEATURE_system_harfbuzz=OFF -DFEATURE_system_libb2=OFF -DFEATURE_system_doubleconversion=OFF
-    -DFEATURE_system_png=OFF -DFEATURE_system_jpeg=OFF
-    -DFEATURE_icu=OFF -DFEATURE_dbus=OFF -DFEATURE_cups=OFF
-    -DFEATURE_quickcontrols2_basic=ON -DFEATURE_quickcontrols2_fusion=OFF
-    -DFEATURE_quickcontrols2_imagine=OFF -DFEATURE_quickcontrols2_material=OFF
-    -DFEATURE_quickcontrols2_universal=OFF -DFEATURE_quickcontrols2_fluentwinui3=OFF
-    -DFEATURE_quickcontrols2_windows=OFF -DFEATURE_quickcontrols2_macos=OFF
-    -DFEATURE_quickcontrols2_ios=OFF)
-if(EXISTS "${ANANARCHIVER_DEPENDENCY_MANIFEST}")
-    file(READ "${ANANARCHIVER_DEPENDENCY_MANIFEST}" ananarchiver_resolution)
-    string(JSON ananarchiver_source_count ERROR_VARIABLE ananarchiver_resolution_error
-        LENGTH "${ananarchiver_resolution}" dependencies)
-    if(NOT ananarchiver_resolution_error AND ananarchiver_source_count GREATER 0)
-        math(EXPR ananarchiver_last_source "${ananarchiver_source_count} - 1")
-        foreach(index RANGE ${ananarchiver_last_source})
-            string(JSON source_name GET "${ananarchiver_resolution}" dependencies ${index} name)
-            if(source_name STREQUAL "qt")
-                string(JSON ANANARCHIVER_RESOLVED_QT_VERSION GET "${ananarchiver_resolution}" dependencies ${index} version)
-            endif()
-        endforeach()
-    endif()
-endif()
-
 function(ananarchiver_json_quote output value)
     string(REPLACE "\\" "\\\\" value "${value}")
     string(REPLACE "\"" "\\\"" value "${value}")
@@ -53,10 +24,6 @@ function(ananarchiver_configure_dependency_provenance)
     if(ANANARCHIVER_LIBARCHIVE_USE_CNG)
         set(libarchive_cng true)
     endif()
-    set(source_qt false)
-    if(ANANARCHIVER_BUILD_QT AND NOT ANANARCHIVER_USE_SYSTEM_QT)
-        set(source_qt true)
-    endif()
     set(system_backend false)
     if(ANANARCHIVER_USE_SYSTEM_LIBARCHIVE)
         set(system_backend true)
@@ -69,45 +36,26 @@ function(ananarchiver_configure_dependency_provenance)
             ANANARCHIVER_DEPENDENCY_MANIFEST PROJECT_VERSION LITEARC_PRODUCT_VERSION CMAKE_VERSION CMAKE_GENERATOR
             CMAKE_C_COMPILER_ID CMAKE_C_COMPILER_VERSION CMAKE_CXX_COMPILER_ID CMAKE_CXX_COMPILER_VERSION
             CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR CMAKE_OSX_ARCHITECTURES ANDROID_ABI
-            CMAKE_BUILD_TYPE CMAKE_C_FLAGS CMAKE_CXX_FLAGS ANANARCHIVER_QT_BUILD_DIRECTORY
+            CMAKE_BUILD_TYPE CMAKE_C_FLAGS CMAKE_CXX_FLAGS
             CMAKE_C_FLAGS_RELEASE CMAKE_CXX_FLAGS_RELEASE CMAKE_C_FLAGS_DEBUG CMAKE_CXX_FLAGS_DEBUG
             CMAKE_C_FLAGS_RELWITHDEBINFO CMAKE_CXX_FLAGS_RELWITHDEBINFO
             CMAKE_C_FLAGS_MINSIZEREL CMAKE_CXX_FLAGS_MINSIZEREL CMAKE_MSVC_RUNTIME_LIBRARY)
         ananarchiver_json_quote(json_${variable} "${${variable}}")
     endforeach()
     set(external_libraries "[]")
-    set(qt_options "[]")
-    foreach(option IN LISTS ANANARCHIVER_QT_SOURCE_OPTIONS)
-        ananarchiver_json_quote(quoted_option "${option}")
-        string(JSON option_count LENGTH "${qt_options}")
-        string(JSON qt_options SET "${qt_options}" ${option_count} "${quoted_option}")
-    endforeach()
     if(ANANARCHIVER_USE_SYSTEM_LIBARCHIVE AND NOT ANANARCHIVER_SUPERBUILD)
         ananarchiver_json_quote(version "${LibArchive_VERSION}")
         ananarchiver_json_quote(location "${LibArchive_LIBRARIES}")
         string(JSON external_libraries SET "${external_libraries}" 0
             "{\"name\":\"libarchive\",\"selection\":\"system\",\"version\":${version},\"location\":${location},\"revision\":null}")
     endif()
-    if(ANANARCHIVER_BUILD_QT AND ANANARCHIVER_USE_SYSTEM_QT AND NOT ANANARCHIVER_SUPERBUILD)
-        ananarchiver_json_quote(version "${Qt6_VERSION}")
-        ananarchiver_json_quote(location "${Qt6_DIR}")
-        string(JSON length LENGTH "${external_libraries}")
-        string(JSON external_libraries SET "${external_libraries}" ${length}
-            "{\"name\":\"Qt\",\"selection\":\"developer-kit\",\"version\":${version},\"location\":${location},\"revision\":null}")
-    endif()
-    ananarchiver_json_quote(json_qt_windows_patch_sha256 "${ANANARCHIVER_QT_PATCH_SHA256}")
     ananarchiver_json_quote(json_libarchive_patch_sha256 "${ANANARCHIVER_LIBARCHIVE_PATCH_SHA256}")
-    ananarchiver_json_quote(json_qtbase_revision "${ANANARCHIVER_QTBASE_REVISION}")
     set(trace_config "${CMAKE_BINARY_DIR}/build-trace-config.json")
     file(WRITE "${trace_config}" "{
   \"root\":${json_PROJECT_SOURCE_DIR}, \"binary\":${json_CMAKE_BINARY_DIR},
   \"prefix\":${json_ANANARCHIVER_DEPENDENCY_PREFIX}, \"manifest\":${json_ANANARCHIVER_DEPENDENCY_MANIFEST},
-  \"qt_build_binary\":${json_ANANARCHIVER_QT_BUILD_DIRECTORY},
-  \"qt_options\":${qt_options},
-  \"qt_windows_patch_sha256\":${json_qt_windows_patch_sha256},
   \"libarchive_patch_sha256\":${json_libarchive_patch_sha256},
-  \"qtbase_revision\":${json_qtbase_revision},
-  \"superbuild\":${superbuild}, \"source_qt\":${source_qt}, \"system_backend\":${system_backend},
+  \"superbuild\":${superbuild}, \"system_backend\":${system_backend},
   \"libarchive_cng\":${libarchive_cng},
   \"application_version\":${json_PROJECT_VERSION}, \"product_version\":${json_LITEARC_PRODUCT_VERSION}, \"cmake_version\":${json_CMAKE_VERSION},
   \"generator\":${json_CMAKE_GENERATOR}, \"external_libraries\":${external_libraries},
@@ -134,7 +82,7 @@ function(ananarchiver_configure_dependency_provenance)
         DEPENDS ananarchiver_verify_dependencies VERBATIM)
     set(ANANARCHIVER_TRACE_COMMAND "${trace_command}" PARENT_SCOPE)
     install(FILES "${CMAKE_BINARY_DIR}/dependency-provenance.json" DESTINATION share/AnAnArchiver)
-    if(NOT ANANARCHIVER_USE_SYSTEM_LIBARCHIVE OR source_qt)
+    if(NOT ANANARCHIVER_USE_SYSTEM_LIBARCHIVE)
         install(FILES "${CMAKE_BINARY_DIR}/resolved-dependencies.json" DESTINATION share/AnAnArchiver)
     endif()
     if(NOT ANANARCHIVER_USE_SYSTEM_LIBARCHIVE)

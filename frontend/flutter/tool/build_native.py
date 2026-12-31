@@ -29,7 +29,7 @@ def main():
     build = app / 'build' / 'native' / args.architecture.replace(' ', '_').replace(';', '_')
     prefix = os.environ.get('ANANARCHIVER_DEPENDENCY_PREFIX')
     configure = ['cmake', '-S', root, '-B', build, '-G', 'Ninja',
-                 '-DCMAKE_BUILD_TYPE=Release', '-DANANARCHIVER_BUILD_QT=OFF',
+                 '-DCMAKE_BUILD_TYPE=Release',
                  '-DANANARCHIVER_BUILD_C_API=ON', '-DBUILD_TESTING=OFF',
                  f'-DANANARCHIVER_SUPERBUILD={"OFF" if prefix else "ON"}']
     if prefix:

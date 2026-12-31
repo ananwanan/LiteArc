@@ -21,7 +21,7 @@ jobs:
           python -m pip install cmake ninja jinja2 jsonschema
           perl --version
           python scripts/resolve-dependencies.py --resolve-only --manifest out/dependencies/resolved-dependencies.json
-          python scripts/resolve-dependencies.py --core-only --replay-manifest out/dependencies/resolved-dependencies.json
+          python scripts/resolve-dependencies.py --replay-manifest out/dependencies/resolved-dependencies.json
           ./scripts/Invoke-Msvc.ps1 cmake --preset core-release
           ./scripts/Invoke-Msvc.ps1 cmake --build --preset core-release
           ctest --test-dir out/build/core-release/application --output-on-failure --output-junit f6-core.xml

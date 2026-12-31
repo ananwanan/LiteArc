@@ -2,7 +2,7 @@
 
 **NOT_READY_FOR_RELEASE**。Windows x64 Portable 是首个公开预览的目标。
 发布状态和内部候选包命令见 [Windows 打包指南](../../packaging/windows/README.md)。
-Core/Qt 的历史构建流程继续通过原有手动 workflow 运行。
+Core/C ABI 和 Flutter Windows 候选包保留独立的手动 workflow；Qt 流程仅在基线分支保留。
 
 版本定义在 [Flutter pubspec](../../frontend/flutter/pubspec.yaml)。CMake 使用
 数字三段，About 和应用来源记录使用带 alpha 后缀的产品版本。Windows PE

@@ -3,8 +3,8 @@
 The authoritative browser implementation is C++ Application, independent of Qt,
 Flutter and Dart. `MetadataIndex` builds immutable metadata/hierarchy snapshots;
 `BrowserService` schedules archive indexing, queries, windows and selections on
-`TaskManager`. Qt models adapt the same index/query/selection methods. Real
-filesystem trees continue to use `DirectoryService` and `FileTreeModel`.
+`TaskManager`. Flutter consumes this index through the C ABI. Real
+filesystem browsing continues to use the independent `DirectoryService`.
 F2 did not implement a Flutter app. F3 now consumes these APIs through the
 [Flutter frontend and binding](flutter.md).
 
@@ -24,16 +24,14 @@ are ordered case insensitively, with original UTF-16 names breaking ties. Only
 name-descending reverses folders; other sorts retain their folder-name order.
 Files preserve source order when unsorted. Name, numeric size, entry type and
 exact timestamp sorting retain source order for ties. Unknown sizes/timestamps
-stay last in both directions. The legacy standalone flat Qt adapter retains its
-old path-search/type-order behavior through the same query implementation.
+stay last in both directions.
 
-Search uses locale-independent Unicode **simple** default folding (C + S), as
-`QString::toCaseFolded` actually does in the retained Qt version. Comparison keys
+Search uses locale-independent Unicode **simple** default folding (C + S). Comparison keys
 are UTF-16, including supplementary characters. There is no NFC/NFD normalization,
 locale collation, Turkic override or full-fold expansion: `ß` does not become
 `ss`, and dotted capital I does not become `i` plus combining dot. Chinese,
 Japanese, Korean, emoji, accented text, Greek, sharp S and supplementary case
-pairs have regression coverage, including direct Qt parity checks.
+pairs have native regression coverage. Historical Qt parity checks remain in the baseline.
 
 `scripts/generate-case-fold.py` resolves the final UCD at Unicode's official
 latest-data endpoint, rejects a non-final ReadMe, and records version, URL,
@@ -70,12 +68,10 @@ lazy tree. It does not replace the list query or clear its selection. Its result
 has query zero and cannot authorize a list selection. Navigation uses the
 returned folder path; callers derive the parent by removing its final component.
 
-The Qt adapter coalesces requests/results, uses an owned `jthread`, and never
-implements its own search or sort. Directory snapshots that have not structurally
-changed are retained without resetting the tree. Large selection resolution for
-extraction and drag preparation is deferred through `SelectionResolver` into the
-Application worker. The UI stores row ranges; select-all is one interval. Resolver
-closures hold weak source references and reject disposed/changed generations.
+The Flutter binding coalesces requests/results and delegates search, sorting and
+selection resolution to Application through the C ABI. Native workers resolve
+large selections for extraction and export; stale or disposed generations cannot
+authorize operations. Flutter retains bounded pages rather than an entire index.
 Legacy synchronous inspection helpers are for tests/off-UI callers; production
 controllers use the deferred resolver. Closing a view schedules native snapshot
 reclamation on the worker; final model teardown still joins its owned worker.
@@ -137,8 +133,7 @@ The service does not cache payloads or replace backend extraction validation.
 ## Verification and next stage
 
 Build the existing Core presets without GUI SDKs. `metadata` and `browser_c_api`
-add public-service and C ABI regression suites; affected Qt tests exercise the
-same methods. The metadata test executable accepts `100000` or `1000000` to
+cover public-service and C ABI regressions. The metadata test executable accepts `100000` or `1000000` to
 generate data in memory, verify all windows and original identities, resolve a
 native large selection and report timings/accounting. It writes no large data.
 See [F2 validation](../validation/2026-11-06-metadata-browsing.md) for commands,

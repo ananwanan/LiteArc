@@ -109,7 +109,8 @@ def verify(archive, version):
                 or native["application"]["version"] != version or native["application"]["dirty"]
                 or flutter["nativeConfiguration"] != "Release"
                 or flutter["architecture"].lower() not in {"amd64", "x86_64", "x64"}
-                or native["qt_source"] != "disabled"):
+                or any(row["name"].split("/")[0].lower() in {"qt", "vulkan-headers"}
+                       for row in native["dependencies"] + native.get("external_libraries", []))):
             raise ValueError("Build provenance is inconsistent with a clean Windows x64 Flutter Release")
     return {"schema_version": 1, "archive": archive.name, "sha256": file_digest(archive),
             "verified_files": len(hashes)}

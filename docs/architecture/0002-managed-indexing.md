@@ -1,5 +1,11 @@
 # Managed indexing and bounded metadata delivery
 
+> Mainline status: Qt implementation details below describe the historical baseline,
+> not current mainline files. Qt was retired under [ADR 0008](0008-retire-qt.md).
+> Current Flutter implementation and acceptance are documented in
+> [the development guide](../development/flutter.md) and ADR 0007.
+
+
 > Frontend update (2026-11-05): existing C++ task behavior below remains the
 > baseline contract. `main` targets Flutter through a planned C ABI; see
 > [ADR 0007](0007-flutter-frontend.md). Qt adapter behavior is migration evidence,

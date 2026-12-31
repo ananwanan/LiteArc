@@ -16,10 +16,10 @@ Flutter widgets / Dart Controller / ViewModel
 ```
 
 Core, Backend and Application already use ordinary C++23 and build without Qt.
-The C ABI, shared metadata query service and Flutter app are planned migration
-work, not implemented functionality. Existing Qt controllers/models and QML
-remain baseline code while each replacement is verified. Current Qt commands
-are documented in [the baseline guide](../development/qt-baseline.md).
+The C ABI, shared metadata queries and Flutter frontend are implemented.
+Windows evidence and remaining platform/release gates are listed in ADR 0007.
+Qt code and tooling have been removed from main under [ADR 0008](0008-retire-qt.md);
+use [the baseline guide](../development/qt-baseline.md) for historical builds.
 
 Only the backend includes libarchive headers. Neither Dart nor its platform
 plugins may use backend handles. The C ABI wraps Application, exports opaque
@@ -27,8 +27,7 @@ handles/length-delimited UTF-8 data and contains exceptions; native allocations
 have explicit provider-owned release functions. C ABI and Application do not
 link Flutter, Dart or Qt. Native platform UI integrations remain adapters.
 
-The existing Qt entry/folder models contain reusable metadata/query/selection
-behavior. Extract it into Application, retaining bounded directory construction,
+Application owns the shared metadata/query/selection behavior, with bounded directory construction,
 Unicode semantics, current-folder views, original entry identities and stale
 query invalidation. Flutter receives bounded result pages and keeps finite
 caches, rather than copying the entire C++ metadata index. Real-directory

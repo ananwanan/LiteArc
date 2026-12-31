@@ -1,7 +1,7 @@
 # LiteArc 文档索引
 
 2026-11-05 起 `main` 的前端开发方向为 Flutter/Dart，归档功能继续由 C++23
-Application/Core 和官方 libarchive 实现。需求变更不等于 Flutter 已落地。
+Application/Core 和官方 libarchive 实现。主线已移除 Qt，Flutter 的实现与验收范围分别记录。
 旧 Qt 基线分支为 `codex/qt-baseline-2026-11-05`，提交
 `53185742ad1e640b24da397cfa3544507af4edef`。
 
@@ -16,6 +16,7 @@ Application/Core 和官方 libarchive 实现。需求变更不等于 Flutter 已
 - [0005 桌面行为与迁移对齐](architecture/0005-desktop-experience.md)
 - [0006 打包与系统集成](architecture/0006-packaging-and-platform-integration.md)
 - [0007 Flutter 决策、C ABI 与 F1–F6 验收](architecture/0007-flutter-frontend.md)
+- [0008 主线移除 Qt](architecture/0008-retire-qt.md)
 - [依赖来源、Flutter 工具链与原生构建](../third_party/README.md)
 
 ## 开发与发布说明
@@ -28,14 +29,15 @@ C ABI 可独立于 GUI 构建；Flutter 归档浏览与解压/创建已验证 Wi
 - [内部实现职责与源码定位](development/source-layout.md)
 - [F2 公共 metadata 浏览：Unicode、代次、预算与原生选择](development/metadata-browsing.md)
 - [Qt 基线开发、操作与构建说明](development/qt-baseline.md)
-- [Windows 基线打包与 Flutter 发布待办](../packaging/windows/README.md)
-- [Linux 基线打包与 Flutter 发布待办](../packaging/linux/README.md)
-- [macOS 基线打包与 Flutter 发布待办](../packaging/macos/README.md)
-- [共享图标原始素材与历史 Qt 资源路径](../frontend/qt/resources/icons/README.md)
+- [Windows Flutter 候选包与验收](../packaging/windows/README.md)
+- [Linux Flutter 发布待办](../packaging/linux/README.md)
+- [macOS Flutter 发布待办](../packaging/macos/README.md)
+- [Flutter 图标素材与来源](../frontend/flutter/assets/branding/PROVENANCE.md)
 
 ## 历史验证记录
 
-保留原始测试版本、命令、路径和结论；它们不会自动成为 Flutter 验收结果。
+保留原始测试版本、命令、路径和结论；旧 Qt 命令和源码路径仅适用于对应历史提交，
+不能在主线运行，也不会自动成为 Flutter 验收结果。
 
 - [2026-10-07-libarchive-zip-abort](validation/2026-10-07-libarchive-zip-abort.md)
 - [2026-10-07-m2](validation/2026-10-07-m2.md)
@@ -73,3 +75,4 @@ C ABI 可独立于 GUI 构建；Flutter 归档浏览与解压/创建已验证 Wi
 - [F6 性能验收记录](validation/2026-12-03-f6-performance.md)
 - [F6 安全验收记录](validation/2026-12-03-f6-security.md)
 - [2026-12-31 大文件职责拆分与 Windows 回归](validation/2026-12-31-source-split.md)
+- [2026-12-31 主线 Qt 清理与 Windows 回归](validation/2026-12-31-qt-retirement.md)

@@ -25,8 +25,6 @@ cmake_minimum_required(VERSION 3.25)
 project(SuperbuildFlagForwarding NONE)
 option(ANANARCHIVER_SUPERBUILD "Exercise production ExternalProject wiring" ON)
 set(ANANARCHIVER_USE_SYSTEM_LIBARCHIVE ON CACHE BOOL "Skip backend sources" FORCE)
-set(ANANARCHIVER_BUILD_QT OFF CACHE BOOL "Skip Qt sources" FORCE)
-set(ANANARCHIVER_USE_SYSTEM_QT ON CACHE BOOL "Skip Qt sources" FORCE)
 set(BUILD_TESTING OFF CACHE BOOL "No nested test discovery" FORCE)
 if(NOT ANANARCHIVER_DEPENDENCY_PREFIX)
     set(ANANARCHIVER_DEPENDENCY_PREFIX "${CMAKE_BINARY_DIR}/install")
@@ -79,7 +77,7 @@ if(ANANARCHIVER_SUPERBUILD)
     add_dependencies(ananarchiver_record_dependencies dependency_flag_probe)
 else()
     # Both child builds have real build/install steps but perform no compile or
-    # archive operation, so this test never needs NDK, Qt or libarchive binaries.
+    # archive operation, so this test never needs NDK or libarchive binaries.
     add_custom_target(flag_fixture ALL COMMAND "${CMAKE_COMMAND}" -E true)
     install(FILES "${CMAKE_BINARY_DIR}/effective-flags.txt" DESTINATION flag-fixture)
 endif()

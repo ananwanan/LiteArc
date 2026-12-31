@@ -3,9 +3,10 @@
 2026-11-05 前端决策：`main` 使用 Flutter/Dart 开展后续前端开发，复用现有 C++23
 Application/Core 和 libarchive。迁移前的 Qt 版本保存在
 `codex/qt-baseline-2026-11-05`（`53185742ad1e640b24da397cfa3544507af4edef`）。
-本次先切换需求与文档；现存 Qt 源码、构建入口和历史验收仍属于迁移基线，
-不能据此宣称 Flutter 已实现或通过验收。迁移方案见
-[Flutter 前端决策](docs/architecture/0007-flutter-frontend.md)。
+主线已移除 Qt 前端、依赖、专用构建/打包脚本及 CI 作业；旧版仅在基线分支保留。
+此次清理由维护者明确授权，不改变尚未完成的 Flutter 平台及 F6 验收状态。迁移方案见
+[Flutter 前端决策](docs/architecture/0007-flutter-frontend.md) 和
+[Qt 主线退役决策](docs/architecture/0008-retire-qt.md)。
 
 开发进度：F1 C ABI v1 已实现，并完成 Windows x64 Release 的 C 消费者及
 Core/C ABI 回归；F2 公共 metadata 浏览已实现并进行 Windows x64 验证。
@@ -163,8 +164,8 @@ C++23 + CMake + libarchive
 ```
 
 `main` 承载 Flutter 开发。Qt Quick/QML 是保留在 `codex/qt-baseline-2026-11-05`
-的现有版本，不再作为新功能的默认前端。迁移期间允许现有 Qt 代码和构建继续存在，
-用于行为对照和回归；Flutter 达到功能、性能及平台验收前不机械删除它们。
+的历史版本。Qt 源码、子模块、构建入口与专用打包脚本不再保留在主线；
+需要行为对照时使用独立基线工作树，不能把旧 Qt 验收视为 Flutter 验收。
 
 迁移复用压缩、解压、流式 IO、安全策略、任务、取消和结构化错误；不能用 Dart
 重新实现这些核心功能。界面美观、压缩性能、内存、启动和包体积都必须实际验证，
@@ -188,7 +189,7 @@ std::unique_ptr
 std::shared_ptr
 ```
 
-Qt 依赖仅允许留在旧 `frontend/qt/` 或明确的 Qt adapter 中。
+主线不引入 Qt 依赖；旧 Qt adapter 仅在历史基线中保留。
 
 ---
 
@@ -206,7 +207,7 @@ Flutter 是已确定的主线前端，必须提供稳定的 `ananarchiver_c_api`
   如使用跨线程 Dart callback，必须处理回调关闭、资源寿命和退出次序。
 - 完整 metadata 索引留在 C++；Flutter 获取当前目录的分页/窗口结果和有限缓存。
   不向 Dart 复制完整百万条目索引，不逐条 FFI 获取字段。
-- 从 Qt Model 抽离目录构建、查询、原始条目身份和选择解析，复用至 Application；
+- 目录构建、查询、原始条目身份和选择解析统一由 Application 提供；
   保留 Unicode 搜索语义、隐式目录和资源预算，禁止两套业务逻辑长期分叉。
 - Flutter widgets、系统文件拖放、文件选择和窗口集成通过 frontend/platform adapter
   接入。原生插件不能绕过 Application 直接操作 backend。
@@ -252,16 +253,15 @@ LiteArc/
 │   ├── c_api/                 # 已实现：C ABI、结果所有权与异步清理
 │   └── platform/              # OS 归档 IO / 公共平台服务
 ├── frontend/
-│   ├── flutter/               # 已实现：主线 Flutter 归档浏览
-│   │   ├── lib/               # pages / widgets / controllers / models / l10n
-│   │   ├── packages/          # FFI binding / 桌面平台 adapter
-│   │   ├── assets/
-│   │   ├── test/
-│   │   ├── integration_test/
-│   │   ├── windows/
-│   │   ├── linux/
-│   │   └── macos/
-│   └── qt/                    # 迁移期间保留的旧实现
+│   └── flutter/               # 已实现：主线 Flutter 归档浏览
+│       ├── lib/               # pages / widgets / controllers / models / l10n
+│       ├── packages/          # FFI binding / 桌面平台 adapter
+│       ├── assets/
+│       ├── test/
+│       ├── integration_test/
+│       ├── windows/
+│       ├── linux/
+│       └── macos/
 ├── tests/
 │   ├── core/
 │   ├── archive/
@@ -1251,26 +1251,25 @@ Release 默认不要产生海量 Trace 日志。
 # 34. Existing Project Migration
 
 当前已有 `include/ananarchiver`、`src/core`、`src/backend/libarchive`、
-`src/application` 和 `frontend/qt`。Core/Application 已不依赖 Qt。
+`src/application`、`src/c_api` 和 `frontend/flutter`。Core/Application 不依赖 GUI SDK。
 旧 `AppContext` 阶段的结构不再作为当前目录现状描述。
 
-迁移先区分可复用的 C++ 服务、需抽离的 metadata/选择逻辑和需重写的 UI adapter。
+目录索引、查询和选择逻辑已由 Application 提供，Dart ViewModel 只适配数据。
 保留现有安全与 Core 测试；不重写 libarchive parser、解压事务或压缩管线。
-`ArchiveEntryModel` / `ArchiveFolderModel` 的公共目录索引与查询行为移至 Application，
-Qt Model 和 Dart ViewModel 都只适配数据。`FileTreeModel` 属于独立文件系统浏览。
+文件系统浏览继续通过独立的 DirectoryService 按需扫描。
 
 ---
 
 # 35. No Hardcoded Test Path
 
-现有 Qt 基线不传文件时显示 Home，Flutter 必须保持该行为。
+Flutter 不传文件时显示 Home。
 生产代码禁止自动扫描开发者路径；测试目录由 fixture 或显式参数提供。
 
 ---
 
 # 36. Filesystem Directory Browsing
 
-现有 `FileTreeModel` 通过 `DirectoryService` 在 worker 按需获取直接子节点。
+`DirectoryService` 在 worker 按需获取真实文件系统的直接子节点。
 Flutter 沿用 lazy loading，只在加载/展开目录时请求 children；禁止为显示树而
 在 UI isolate 递归扫描整个磁盘。真实文件系统树与归档 metadata 目录树必须独立。
 
@@ -1278,7 +1277,7 @@ Flutter 沿用 lazy loading，只在加载/展开目录时请求 children；禁�
 
 # 37. Remove Fake UI Data
 
-Flutter 和保留的 Qt 生产 UI 均禁止固定条目数量、伪造文件名或假进度。
+Flutter 生产 UI 禁止固定条目数量、伪造文件名或假进度。
 Mock data 只允许放在 tests、demo、preview 或显式 development-only model 中。
 界面必须呈现实际 Application 状态；未实现功能不能以成功结果占位。
 
@@ -1313,7 +1312,6 @@ ViewModel。UI 状态与 C++ 对象生命周期分离；页面 dispose 不得留
 不能一次性构建所有行，不逐条发送百万次状态通知，不在 build() 中排序或 IO。
 完整 C++ 索引不得在 Dart 再常驻一份；视图虚拟化不能替代数据内存预算。
 在 100k / 1M metadata 场景验证滚动、导航、搜索、排序、选择和峰值内存。
-旧 Qt adapter 的批量插入规则仍适用于迁移期回归。
 
 ---
 
@@ -1696,7 +1694,7 @@ ananarchiver_c_api → ananarchiver_application → Core / Backend
 等现有标识；已新增 `ananarchiver_c_api`。平台独立构建它时不搜索 Qt/Flutter SDK。
 共享库导出、PIC、MSVC CRT 和架构配置必须匹配，C ABI 导出的内存由同一库释放。
 Flutter 集成通过 build hooks 或平台 runner 调用既有 CMake pipeline，不另建一套
-backend/codec 依赖解析。`ANANARCHIVER_BUILD_QT` 在旧构建兼容期间保留。
+backend/codec 依赖解析。主线已移除 Qt 构建选项及 desktop presets。
 
 ---
 
@@ -1704,8 +1702,8 @@ backend/codec 依赖解析。`ANANARCHIVER_BUILD_QT` 在旧构建兼容期间保
 
 Flutter 发布包只携带实际需要的 Flutter engine、Dart AOT 产物、应用资源、
 C ABI/backend、平台插件及许可。Core-only 不要求任何 GUI SDK。
-Qt 仅供旧基线构建；迁移期间不得无理由增加 Qt Widgets 或把 Qt 引入 Flutter 包。
-现有 Qt 打包脚本与 desktop presets 在明确改造前仍只适用于 Qt 基线。
+Qt 仅供独立历史基线构建；不得把 Qt 引入 Flutter 包。主线 Windows portable
+候选包使用 Package-Flutter-Windows.ps1；其他发布形式需要各自实现与验收。
 
 ---
 
@@ -1729,7 +1727,6 @@ Flutter 使用官方最新 stable channel，Dart 使用同一 SDK 配套版本�
 的最新稳定版。提交应用 pubspec.lock 以记录本次解析，后续更新重新解析最新兼容稳定版。
 若有不兼容必须明确修复/报告，不能静默降级。构建记录包括 SDK/engine revision、Dart、
 插件版本和原生依赖来源。Mbed TLS framework 跟随所选 Mbed TLS 发布版。
-维护旧 Qt 基线时，其模块及内嵌依赖仍跟随对应 Qt 正式发布版，不能混用。
 
 编译器、CMake、Ninja、Python 和平台 SDK 优先使用满足目标平台与 C++23 要求的最新稳定工具链；最低兼容版本声明不是固定版本要求。
 
@@ -2075,8 +2072,7 @@ CMake project 名称使用 `LiteArc`。
 - `ananarchiver` namespace、`include/ananarchiver/` 和已有 API 名称。
 - `ananarchiver_*` / `AnAnArchiver` CMake targets 与 `ANANARCHIVER_*` 选项。
 - 应用组织/设置标识、registry keys、bundle/application IDs。
-- 旧 Qt 基线的 QML URI 和资源路径；Flutter 复用品牌资产，明确迁移用户设置，
-  不要求新运行时实现 QML URI。
+- Flutter 品牌资产及许可、旧用户设置读取兼容；QML URI 仅属于历史基线。
 - `share/AnAnArchiver` 安装数据目录。
 - GitHub 仓库 `https://github.com/ananwanan/AnAnArchiver`。
 
@@ -2310,7 +2306,7 @@ Icon、颜色、display name 属于 frontend。
 
 # 76. Icons
 
-不要在 Flutter 或旧 QML 里大量使用：
+不要在 Flutter 里大量使用：
 
 ```text
 📂
@@ -2356,7 +2352,7 @@ prepare temp extraction asynchronously
 
 具体平台行为通过 Flutter 平台 adapter/插件实现；普通 Draggable/DragTarget 不等于
 系统文件拖放。必须分别在 Explorer、Finder 和目标 Linux 文件管理器验证。
-复用 C++ 安全解压与统一 TempFileManager 策略，提取旧 Qt 临时文件管理依赖，
+复用 C++ 安全解压与统一 TempFileManager 策略，
 明确拖动、异步复制、取消、退出和清理失败时的资源寿命。
 
 ---
@@ -2418,9 +2414,9 @@ Flutter release build
 
 # 80. CI
 
-现有 workflow 暂停自动触发，保留的 Qt 作业属于旧基线；本次文档决策不声称已改造 CI。
-Flutter 迁移需增加 Dart format/analyze、binding/widget/integration tests、C ABI 与
-各平台 Release 构建，复用 Core/compiler/sanitizer 检查和单次依赖解析记录。
+现有 workflow 保持手动触发。build.yml 覆盖原生依赖工具、Core/C ABI 编译器矩阵
+与 sanitizers；flutter-ci.yml 覆盖 Flutter Windows 分析、binding/widget/integration
+测试及候选包。Qt 作业已移除，其他平台 Flutter Release 流程与原生验收仍需补齐。
 GitHub Actions 最终至少覆盖：
 
 ```text
@@ -2471,8 +2467,6 @@ dart format
 flutter analyze
 ```
 
-旧 QML 保持一致缩进。
-
 不要为了格式化而在功能 PR 中修改几千行无关代码。
 
 ---
@@ -2515,7 +2509,7 @@ README 必须区分目标架构、现有实现和验证状态；尚未存在的 
 实现 ZIP 打开
 ```
 
-不要第一步就改 Flutter Widget 或旧 QML。
+不要第一步就改 Flutter Widget。
 
 应该先检查：
 
@@ -2525,7 +2519,7 @@ Archive Core
 libarchive dependency
 application service
 C ABI / Dart binding
-metadata query / legacy Qt model
+metadata query / selection
 Flutter frontend
 tests
 ```
@@ -2653,7 +2647,7 @@ global task manager
 global mutable settings
 ```
 
-如果 Flutter 或旧 Qt frontend 需要 singleton，它只能是 frontend/application facade。
+如果 Flutter frontend 需要 singleton，它只能是 frontend/application facade。
 
 Core 不依赖 global singleton。
 
@@ -2677,7 +2671,7 @@ Core 不依赖 global singleton。
 获取最新版本失败或发现兼容性问题时，应明确报告原因并修复适配，不能静默退回旧版本却宣称使用最新版本。
 
 依赖更新应单独提交，并运行受影响的构建、Core/C ABI regression tests 和必要的
-Flutter frontend 验证；触及旧 Qt 基线时再运行其相关检查。
+Flutter frontend 验证；历史基线仅在明确任务范围内单独维护。
 
 ---
 
@@ -2915,7 +2909,7 @@ pass path traversal tests
 F1  Stable C ABI
     handles / ownership / errors / tasks / cancellation / C ABI tests
 F2  Shared metadata browsing
-    从 Qt 抽离目录索引、Unicode 查询、分页、原始身份与选择解析
+    Application 目录索引、Unicode 查询、分页、原始身份与选择解析
 F3  Flutter archive browsing
     Home / 内容检测打开 / 目录树 / 当前目录 / 虚拟列表 / 搜索排序
 F4  Flutter archive operations
@@ -2927,7 +2921,7 @@ F6  Release and performance acceptance
 ```
 
 每阶段保持 Core 可独立测试、资源安全、UI 响应和现有回归不退化。
-Qt 基线分支不跟随 Flutter 重写，现有主线 Qt 文件只为迁移对照暂留。
+Qt 基线分支不跟随 Flutter 重写；主线不再包含 Qt 前端、依赖或构建脚本。
 
 ---
 
@@ -2971,7 +2965,7 @@ bounded C ABI pages → Dart view state → virtualized Flutter file view
 ananarchiver_core
 ananarchiver_libarchive
 ananarchiver_application
-ananarchiver_c_api（实现后）
+ananarchiver_c_api
 ```
 
 Flutter 依赖稳定 C ABI，不能依赖旧 Qt Controller；C ABI 不依赖 Flutter engine。

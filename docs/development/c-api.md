@@ -24,7 +24,7 @@ Dependency initialization resolves current stable sources. An existing verified
 manifest can instead replay one recorded resolution; do not describe a replay as
 a new latest-version check. Native backend/codecs use the existing superbuild,
 PIC and provenance pipeline. Set `ANANARCHIVER_BUILD_C_API=OFF` to omit this library;
-the superbuild forwards that option. `ANANARCHIVER_BUILD_QT=OFF` avoids Qt discovery.
+the superbuild forwards that option. Mainline CMake has no Qt discovery or build path.
 The build also installs the shared library, import library where applicable,
 header and existing provenance records; complete runtime/license packaging remains
 F6. Windows exports only marked C

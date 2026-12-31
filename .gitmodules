@@ -22,10 +22,6 @@
 	path = third_party/lz4
 	url = https://github.com/lz4/lz4.git
 	shallow = true
-[submodule "third_party/qt"]
-	path = third_party/qt
-	url = https://github.com/qt/qt5.git
-	shallow = true
 [submodule "third_party/expat"]
 	path = third_party/expat
 	url = https://github.com/libexpat/libexpat.git
@@ -33,8 +29,4 @@
 [submodule "third_party/mbedtls"]
 	path = third_party/mbedtls
 	url = https://github.com/Mbed-TLS/mbedtls.git
-	shallow = true
-[submodule "third_party/vulkan-headers"]
-	path = third_party/vulkan-headers
-	url = https://github.com/KhronosGroup/Vulkan-Headers.git
 	shallow = true
