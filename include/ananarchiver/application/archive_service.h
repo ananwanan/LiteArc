@@ -4,6 +4,7 @@
 #include <ananarchiver/archive_writer.h>
 
 namespace ananarchiver::application {
+class TempFileManager;
 
 using ReaderFactory = std::function<std::unique_ptr<ArchiveReader>()>;
 using WriterFactory = std::function<std::unique_ptr<ArchiveWriter>()>;
@@ -16,7 +17,7 @@ class ArchiveService {
     // Content detection only, on a worker; never builds the metadata index.
     Result<TaskId> probe(const std::filesystem::path& path);
     Result<TaskId> extract(const std::filesystem::path& path, ExtractionRequest request,
-                           SelectionResolver selection = {});
+                           SelectionResolver selection = {}, TempFileManager* exports = nullptr);
     // Capability discovery configures backend options only; it performs no IO.
     std::vector<ArchiveCapabilities> compressionCapabilities() const;
     Result<TaskId> compress(CompressionRequest request);

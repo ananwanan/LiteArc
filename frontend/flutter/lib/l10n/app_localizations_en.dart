@@ -319,11 +319,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dragReady => 'Drag prepared files';
 
   @override
+  String get exportCapacityReached =>
+      'Temporary storage has reached its 2 GB total limit. Unused files are cleaned automatically. Close files in other applications and try again after cleanup.';
+
+  @override
   String get exportFiles => 'Temporary exports';
 
   @override
   String get exportRetention =>
-      'Files opened in another application or shared by drag and drop are kept until you release them. Close those files and wait for all copies to finish before cleaning up. Up to four temporary exports, 512 MB each, can be retained.';
+      'Temporary files share a 2 GB total budget. Files opened or dragged out are kept for 10 minutes after their last use, then cleaned automatically. Busy files are retried; nested archives in navigation history stay available. Manual cleanup is optional.';
 
   @override
   String get releaseExports => 'Release files after use';

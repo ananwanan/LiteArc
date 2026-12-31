@@ -60,6 +60,35 @@ Widget localized(Widget child) => MaterialApp(
 );
 
 void main() {
+  testWidgets(
+    'export capacity shows a cleanup action and failure instead of waiting',
+    (tester) async {
+      final c = OperationController(SyntheticTransport());
+      c.reportFailure(
+        const BrowserFailure(6, 14, 'Export slots full'),
+        operation: 'export',
+        temporaryExportLimit: true,
+      );
+      var managed = false;
+      await tester.pumpWidget(
+        localized(OperationPanel(c, manageExports: () => managed = true)),
+      );
+      expect(
+        find.textContaining('Temporary storage has reached its 2 GB total limit.'),
+        findsOneWidget,
+      );
+      expect(find.text('Preparing files · Failed'), findsOneWidget);
+      await tester.tap(find.text('Temporary exports'));
+      expect(managed, true);
+      c.reportFailure(const BrowserFailure(8, 14, 'Archive index budget'));
+      await tester.pumpWidget(
+        localized(OperationPanel(c, manageExports: () {})),
+      );
+      expect(find.text('Temporary exports'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
   test('dispose during cancellation acknowledgement cannot reopen or notify a dead view', () async {
     final t = OperationTransport();
     final c = BrowserController(t);

@@ -18,6 +18,7 @@ class OperationController extends ChangeNotifier {
   TaskProgress? progress;
   BrowserFailure? error, passwordError;
   bool busy = false, _disposed = false;
+  bool temporaryExportLimit = false;
   String? operation, destination;
   int _generation = 0;
   Completer<String?>? _password;
@@ -26,8 +27,18 @@ class OperationController extends ChangeNotifier {
   bool get waitingForPassword => _password != null;
   bool get visible =>
       busy || progress != null || error != null || waitingForPassword;
-  void reportFailure(Object e) {
+  void reportFailure(
+    Object e, {
+    String? operation,
+    bool temporaryExportLimit = false,
+  }) {
     if (_disposed) return;
+    this.temporaryExportLimit = temporaryExportLimit;
+    if (operation != null) {
+      this.operation = operation;
+      progress = null;
+      destination = null;
+    }
     error = e is BrowserFailure ? e : BrowserFailure(7, 0, '$e');
     notifyListeners();
   }
@@ -64,6 +75,7 @@ class OperationController extends ChangeNotifier {
     final options = Map<String, Object?>.of(input);
     final token = ++_generation;
     operation = op;
+    temporaryExportLimit = false;
     destination = options['destination'] as String?;
     busy = true;
     error = null;
@@ -99,6 +111,11 @@ class OperationController extends ChangeNotifier {
     } catch (e) {
       if (!_disposed) {
         error = e is BrowserFailure ? e : BrowserFailure(7, 0, '$e');
+        temporaryExportLimit =
+            op == 'export' &&
+            error?.code == 14 &&
+            (error?.message.startsWith('Temporary export byte budget') ??
+                false);
       }
     } finally {
       options.remove('password');
@@ -139,6 +156,7 @@ class OperationController extends ChangeNotifier {
     if (_disposed || busy || waitingForPassword) return;
     progress = null;
     error = null;
+    temporaryExportLimit = false;
     operation = null;
     notifyListeners();
   }

@@ -345,7 +345,8 @@ Result<BrowserSubmission> BrowserService::select(std::uint64_t archive, std::uin
     return BrowserSubmission{*task, archive, query, id};
 }
 Result<TaskId> BrowserService::extract(std::uint64_t archive, std::uint64_t query,
-                                       std::uint64_t selection, ExtractionRequest request) {
+                                       std::uint64_t selection, ExtractionRequest request,
+                                       TempFileManager* exports) {
     const PasswordGuard guard{request.password ? &*request.password : nullptr};
     auto control = control_;
     std::lock_guard lock(control->mutex_);
@@ -376,6 +377,6 @@ Result<TaskId> BrowserService::extract(std::uint64_t archive, std::uint64_t quer
             target.selectedIndices = selected->indices;
             target.selectedDirectoryPaths = selected->directories;
             return {};
-        });
+        }, exports);
 }
 } // namespace ananarchiver::application

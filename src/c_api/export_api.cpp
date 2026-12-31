@@ -49,14 +49,28 @@ aa_status AA_CALL aa_export_control(aa_engine* engine, const aa_export_request* 
             if (request->action == 1) {
                 auto root = manager.create();
                 if (!root)
-                    throw BoundaryFailure{AA_RESOURCE_LIMIT, root.error()};
+                    throw BoundaryFailure{
+                        root.error().code == ArchiveErrorCode::ResourceLimitExceeded
+                            ? AA_RESOURCE_LIMIT : AA_ARCHIVE_ERROR,
+                        root.error()};
                 output->text.push_back(pathToUtf8(*root));
             } else if ((request->action == 5 || request->action == 7)) {
-                for (const auto& root : manager.retainedRoots())
-                    output->text.push_back(pathToUtf8(root));
+                std::size_t bytes = 0;
+                for (const auto& root : manager.retainedRoots()) {
+                    auto text = pathToUtf8(root);
+                    bytes += text.size();
+                    if (bytes > AA_MAX_PAGE_BYTES)
+                        throw BoundaryFailure{AA_RESOURCE_LIMIT,
+                            {ArchiveErrorCode::ResourceLimitExceeded,
+                             "Retained export listing exceeds response budget", {}, {}}};
+                    output->text.push_back(std::move(text));
+                }
             } else if (request->action == 6) {
                 for (const auto& failure : manager.takeCleanupErrors())
                     output->ownedErrors.push_back(std::make_unique<ErrorResult>(failure));
+            } else if (request->action == 4) {
+                // A discard during extraction is deferred until its worker exits.
+                manager.discard(path);
             } else {
                 if (!manager.hold(path))
                     return AA_NOT_FOUND;
@@ -143,7 +157,7 @@ aa_status AA_CALL aa_browser_export(aa_engine* engine, aa_archive_id archive, aa
         input.overwrite = OverwritePolicy::Rename;
         input.links = LinkPolicy::Skip;
         input.limits.maxEntries = 10000;
-        input.limits.maxTotalBytes = 512ULL * 1024 * 1024;
+        input.limits.maxTotalBytes = 2ULL * 1024 * 1024 * 1024;
         input.limits.maxEntryBytes = input.limits.maxTotalBytes;
         input.limits.maxElapsed = std::chrono::minutes{10};
         Secret password(request->password);
@@ -156,7 +170,8 @@ aa_status AA_CALL aa_browser_export(aa_engine* engine, aa_archive_id archive, aa
             return submit(*engine, task, [&] {
                 if (!password.text.empty())
                     input.password = std::move(password.text);
-                return engine->browser->extract(archive, query, selection, std::move(input));
+                return engine->browser->extract(archive, query, selection, std::move(input),
+                                                engine->exports.get());
             });
         });
     });

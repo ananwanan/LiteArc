@@ -3,6 +3,7 @@
 #include <ananarchiver/archive_error.h>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -18,11 +19,17 @@ class ExportStoreLock;
 // its file URLs after the native drag has returned.
 class TempFileManager final {
   public:
-    explicit TempFileManager(std::filesystem::path temporaryParent = {}, bool durable = false);
+    explicit TempFileManager(std::filesystem::path temporaryParent = {}, bool durable = false,
+                             std::uint64_t maxBytes = 2ULL * 1024 * 1024 * 1024,
+                             std::chrono::seconds retention = std::chrono::minutes{10});
     ~TempFileManager();
     TempFileManager(const TempFileManager&) = delete;
     TempFileManager& operator=(const TempFileManager&) = delete;
     Result<std::filesystem::path> create(); // Call from a worker.
+    // Reserve the remaining shared byte budget before extraction. finish()
+    // accounts actual output on every worker exit, including failure/cancel.
+    Result<std::uint64_t> begin(const std::filesystem::path& root);
+    void finish(const std::filesystem::path& root) noexcept;
     bool handoff(const std::filesystem::path& root);
     std::vector<std::filesystem::path> retainedRoots();
     void discard(const std::filesystem::path& root);
@@ -33,8 +40,11 @@ class TempFileManager final {
 
   private:
     void clean(std::stop_token stop);
+    bool cleanOne(std::unique_lock<std::mutex>& lock, bool stopping);
     std::filesystem::path temporaryParent_;
     bool durable_{};
+    std::uint64_t maxBytes_;
+    std::chrono::seconds retention_;
     std::unique_ptr<ExportStoreLock> storeLock_;
     std::mutex mutex_;
     std::condition_variable changed_;
@@ -44,10 +54,12 @@ class TempFileManager final {
         bool cleaning{};
         bool handedOff{};
         bool restored{};
+        bool writing{};
+        bool discarded{};
+        std::uint64_t bytes{};
     };
     std::map<std::filesystem::path, Root> roots_;
     std::vector<ArchiveError> cleanupErrors_;
-    std::size_t creating_{};
     std::jthread worker_;
 };
 

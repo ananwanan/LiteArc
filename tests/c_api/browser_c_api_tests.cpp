@@ -363,17 +363,12 @@ void desktopExport() {
         Engine engine;
         auto adopted = exportControl(engine.handle, 7, store);
         check(adopted->count == 1, "restart lost retained export");
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 8; ++i) {
             auto created = exportControl(engine.handle, 1, store);
             exportControl(engine.handle, 3, pathFromUtf8(text(created->paths[0])));
         }
-        const auto fullPath = pathToUtf8(store);
-        aa_export_request full{sizeof(full), 1, input(fullPath)};
-        const aa_export_result* rejected{};
-        check(aa_export_control(engine.handle, &full, &rejected, nullptr) == AA_RESOURCE_LIMIT &&
-                  !rejected,
-              "durable export count budget bypassed");
         auto roots = exportControl(engine.handle, 5);
+        check(roots->count == 9, "small exports still have a four-root limit");
         for (uint32_t i = 0; i < roots->count; ++i)
             exportControl(engine.handle, 4, pathFromUtf8(text(roots->paths[i])));
         const auto deadline = std::chrono::steady_clock::now() + 5s;

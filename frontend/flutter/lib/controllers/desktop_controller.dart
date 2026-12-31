@@ -55,6 +55,7 @@ class DesktopOpenController {
 class ExportController extends ChangeNotifier {
   ExportController(this.browser, this.parent) {
     browser.addListener(_changed);
+    unawaited(_initializeStore());
     _cleanupPoll = Timer.periodic(
       const Duration(seconds: 2),
       (_) => unawaited(_pollCleanup()),
@@ -69,6 +70,14 @@ class ExportController extends ChangeNotifier {
   Timer? _expiry;
   Timer? _cleanupPoll;
   bool _storeReady = false, _checkingCleanup = false;
+  Future<void> _initializeStore() async {
+    try {
+      await retained(); // Adopt and automatically reclaim expired files on startup.
+    } catch (e) {
+      if (!_disposed) browser.operations.reportFailure(e);
+    }
+  }
+
   Future<void> _pollCleanup() async {
     if (!_storeReady || _disposed || _checkingCleanup) return;
     _checkingCleanup = true;
@@ -168,10 +177,19 @@ class ExportController extends ChangeNotifier {
     // schedule deletion of a root that native code has already handed off.
     handedOff = true;
     _expiry?.cancel();
-    await browser.transport.request('exportControl', {
-      'action': 3,
-      'path': current,
-    });
+    try {
+      await browser.transport.request('exportControl', {
+        'action': 3,
+        'path': current,
+      });
+    } on BrowserFailure catch (e) {
+      if (e.status != 3) rethrow;
+      if (_disposed || root != current) return const [];
+      // The prior handoff may have expired while its selection stayed visible.
+      await invalidate();
+      await prepare();
+      return handoff();
+    }
     // Keep this root even if a page or the app closes during native copying.
     return output;
   }

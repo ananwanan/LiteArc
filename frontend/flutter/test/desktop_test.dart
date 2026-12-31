@@ -56,6 +56,26 @@ class ExportRace extends SyntheticTransport {
   }
 }
 
+class ExpiringExport extends SyntheticTransport {
+  bool expired = false;
+  int created = 0;
+  @override
+  Future<BrowserPage> request(
+    String op, [
+    Map<String, Object?> args = const {},
+  ]) {
+    if (op == 'exportControl') {
+      if (args['action'] == 1) created++;
+      if (args['action'] == 3 && expired) {
+        expired = false;
+        return Future.error(const BrowserFailure(3, 0, 'Export expired'));
+      }
+      return Future.value(BrowserPage(paths: ['/private/export-$created']));
+    }
+    return super.request(op, args);
+  }
+}
+
 class LoadingSettings extends SettingsController {
   LoadingSettings() : super(SettingsStore('unused-in-test'));
   final gate = Completer<void>();
@@ -106,6 +126,22 @@ class FailedRelease extends SyntheticTransport {
 void main() {
   String absolute(String name) =>
       '${Directory.systemTemp.path}${Platform.pathSeparator}$name';
+  test('expired drag output is prepared again automatically', () async {
+    final t = ExpiringExport();
+    final c = BrowserController(t);
+    await c.open('/archive.zip');
+    await c.selectForOpen(0);
+    final e = ExportController(c, '/private');
+    await e.prepare();
+    expect(await e.handoff(), ['/private/export-1']);
+    t.expired = true;
+    expect(await e.handoff(), ['/private/export-2']);
+    expect(t.created, 2);
+    expect(c.operations.error, isNull);
+    e.dispose();
+    c.dispose();
+  });
+
   testWidgets(
     'exit waits for pending settings and prevents late binding startup',
     (tester) async {

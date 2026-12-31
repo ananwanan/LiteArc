@@ -160,7 +160,14 @@ class _BrowserPageViewState extends State<BrowserPageView> {
 
   Future<void> retainedExports() async {
     final e = export;
-    if (e != null) await showRetainedExports(context, e, widget.controller);
+    if (e != null) {
+      await showRetainedExports(
+        context,
+        e,
+        widget.controller,
+        onReleased: entryOpen.forgetReleased,
+      );
+    }
   }
 
   Future<void> open() async {
@@ -278,7 +285,12 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                           maxHeight: MediaQuery.sizeOf(context).height * 0.45,
                         ),
                         child: SingleChildScrollView(
-                          child: OperationPanel(c.operations),
+                          child: OperationPanel(
+                            c.operations,
+                            manageExports: export == null
+                                ? null
+                                : retainedExports,
+                          ),
                         ),
                       ),
                       BrowserStatusBar(controller: c),

@@ -315,11 +315,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dragReady => '拖动文件到目标位置';
 
   @override
+  String get exportCapacityReached =>
+      '临时文件总容量已达到 2 GB。闲置文件会自动清理；请关闭外部程序中使用的文件，等待自动清理后重试。';
+
+  @override
   String get exportFiles => '临时文件';
 
   @override
   String get exportRetention =>
-      '使用默认应用打开或拖出的文件会暂时保留。请关闭这些文件，并等待所有复制完成后再清理。最多保留四份临时文件，每份不超过 512 MB。';
+      '临时文件共用 2 GB 总容量。外部打开或拖出的副本在最后一次使用后保留 10 分钟，随后自动清理；占用中的文件会继续重试。导航历史中的嵌套归档会保留。也可手动提前清理。';
 
   @override
   String get releaseExports => '使用完毕，清理文件';
@@ -640,11 +644,15 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get dragReady => '拖动文件到目标位置';
 
   @override
+  String get exportCapacityReached =>
+      '临时文件总容量已达到 2 GB。闲置文件会自动清理；请关闭外部程序中使用的文件，等待自动清理后重试。';
+
+  @override
   String get exportFiles => '临时文件';
 
   @override
   String get exportRetention =>
-      '使用默认应用打开或拖出的文件会暂时保留。请关闭这些文件，并等待所有复制完成后再清理。最多保留四份临时文件，每份不超过 512 MB。';
+      '临时文件共用 2 GB 总容量。外部打开或拖出的副本在最后一次使用后保留 10 分钟，随后自动清理；占用中的文件会继续重试。导航历史中的嵌套归档会保留。也可手动提前清理。';
 
   @override
   String get releaseExports => '使用完毕，清理文件';

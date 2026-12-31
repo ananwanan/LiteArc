@@ -76,3 +76,6 @@ C ABI 可独立于 GUI 构建；Flutter 归档浏览与解压/创建已验证 Wi
 - [F6 安全验收记录](validation/2026-12-03-f6-security.md)
 - [2026-12-31 大文件职责拆分与 Windows 回归](validation/2026-12-31-source-split.md)
 - [2026-12-31 主线 Qt 清理与 Windows 回归](validation/2026-12-31-qt-retirement.md)
+- [2027-01-01 TAR 内文件双击与临时导出名额修复](validation/2027-01-01-tar-entry-open.md)
+
+- [2027-01-01 临时文件总容量与自动清理](validation/2027-01-01-temp-storage.md)

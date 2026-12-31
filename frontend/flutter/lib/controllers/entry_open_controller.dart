@@ -17,10 +17,19 @@ class EntryOpenController extends ChangeNotifier {
   final String parent;
   bool busy = false, _disposed = false;
   // Reuse prepared files when revisiting a nested archive. Native storage is
-  // bounded to four roots; externally opened files require explicit release.
+  // bounded by total bytes; handed-off files expire automatically.
   final _nested = <(String, int), ({String file, String root})>{};
+  // Reopen an available handed-off file and renew its retention period.
+  // Archive handles prevent reuse after the source is closed/reopened/changed.
+  final _external = <(int, int), ({String file, String root})>{};
+  void forgetReleased(String root) {
+    _external.removeWhere((_, value) => value.root == root);
+    _nested.removeWhere((_, value) => value.root == root);
+  }
+
   void _changed() {
     if (_disposed || busy) return;
+    _external.removeWhere((key, _) => key.$1 != browser.archive);
     final used = browser.navigationPaths;
     for (final entry in _nested.entries.toList()) {
       if (used.contains(entry.value.file)) continue;
@@ -66,9 +75,41 @@ class EntryOpenController extends ChangeNotifier {
     final source = browser.path!;
     final label = '${browser.archiveLabel} / ${row.path}';
     final key = (source, row.index);
+    final externalKey = (browser.archive, row.index);
     bool valid() => !_disposed && generation == browser.generation;
     String? root;
+    bool allocating = false;
     try {
+      if (_external[externalKey] case final cached?) {
+        if (await browser.selectForOpen(index) == 0 || !valid()) return;
+        // Native resolution revalidates the private output; never open a
+        // cached path after explicit cleanup or replacement by a link.
+        List<String>? files;
+        try {
+          files = (await browser.transport.request('exportControl', {
+            'action': 8,
+            'path': cached.root,
+          })).paths;
+        } on BrowserFailure catch (e) {
+          _external.remove(externalKey);
+          // Background cleanup can retire a cached root between opens.
+          if (e.status != 3) rethrow;
+        }
+        if (!valid()) return;
+        if (files != null) {
+          if (files.length != 1 || files.single != cached.file) {
+            _external.remove(externalKey);
+            throw const BrowserFailure(
+              8,
+              5,
+              'Prepared file is no longer available',
+            );
+          }
+          await (platform as DesktopFileOpener).openFile(cached.file);
+          if (valid()) browser.operations.dismiss();
+          return;
+        }
+      }
       if (_nested[key] case final cached?) {
         await browser.open(cached.file, label: label, temporary: true);
         return;
@@ -76,10 +117,12 @@ class EntryOpenController extends ChangeNotifier {
       final selection = await browser.selectForOpen(index);
       if (!valid() || selection == 0) return;
       final archive = browser.archive, query = browser.query;
+      allocating = true;
       root = (await browser.transport.request('exportControl', {
         'action': 1,
         'path': parent,
       })).paths.single;
+      allocating = false;
       if (!valid()) return;
       await browser.operations.run('export', {
         'archive': archive,
@@ -119,6 +162,7 @@ class EntryOpenController extends ChangeNotifier {
           'action': 3,
           'path': root,
         });
+        _external[externalKey] = (file: file, root: root);
         root = null;
         if (valid()) {
           await (opener as DesktopFileOpener).openFile(file);
@@ -126,7 +170,14 @@ class EntryOpenController extends ChangeNotifier {
         }
       }
     } catch (e) {
-      if (valid()) browser.operations.reportFailure(e);
+      if (valid()) {
+        browser.operations.reportFailure(
+          e,
+          operation: 'export',
+          temporaryExportLimit:
+              allocating && e is BrowserFailure && e.code == 14,
+        );
+      }
     } finally {
       if (root != null && !_disposed) {
         try {

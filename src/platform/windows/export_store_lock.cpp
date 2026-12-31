@@ -2,6 +2,16 @@
 #include <system_error>
 #include <windows.h>
 namespace ananarchiver::application {
+bool exportFileIdle(const std::filesystem::path& path, std::error_code& error) {
+    const auto handle = CreateFileW(exportIoPath(path).c_str(), GENERIC_READ | DELETE, 0, nullptr,
+                                    OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) {
+        error = std::error_code(static_cast<int>(GetLastError()), std::system_category());
+        return false;
+    }
+    CloseHandle(handle);
+    return true;
+}
 std::filesystem::path exportIoPath(const std::filesystem::path& path) {
     auto absolute = std::filesystem::absolute(path);
     absolute.make_preferred();

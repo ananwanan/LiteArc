@@ -19,6 +19,7 @@ class EntryTransport extends SyntheticTransport {
   final bool nested;
   final calls = <(String, Map<String, Object?>)>[];
   Completer<BrowserPage>? exportGate;
+  bool full = false, expired = false;
   @override
   Future<BrowserPage> request(
     String op, [
@@ -26,6 +27,13 @@ class EntryTransport extends SyntheticTransport {
   ]) {
     calls.add((op, Map.of(args)));
     if (op == 'exportControl') {
+      if (args['action'] == 8 && expired) {
+        expired = false;
+        return Future.error(const BrowserFailure(3, 0, 'Export expired'));
+      }
+      if (args['action'] == 1 && full) {
+        return Future.error(const BrowserFailure(6, 14, 'Export slots full'));
+      }
       return Future.value(
         BrowserPage(
           paths: [
@@ -57,6 +65,75 @@ class FileOpener extends Picker implements DesktopFileOpener {
 }
 
 void main() {
+  test('reopening a handed-off file reuses its slot, including after launch failure', () async {
+    final t = EntryTransport();
+    final c = BrowserController(t);
+    await c.open('/outer.tar');
+    final opener = FileOpener()..fail = true;
+    final e = EntryOpenController(c, opener, '/private');
+    await e.open(0);
+    expect(c.operations.error, isNotNull);
+    opener.fail = false;
+    for (var i = 0; i < 6; i++) {
+      await e.open(0);
+      expect(c.operations.error, isNull);
+    }
+    expect(opener.opened, hasLength(6));
+    expect(t.calls.where((v) => v.$1 == 'export'), hasLength(1));
+    expect(
+      t.calls.where((v) => v.$1 == 'exportControl' && v.$2['action'] == 1),
+      hasLength(1),
+    );
+    e.forgetReleased('/private/export-0');
+    await e.open(0);
+    expect(t.calls.where((v) => v.$1 == 'export'), hasLength(2));
+    await c.closeArchive();
+    await c.open('/replacement.tar');
+    await e.open(0);
+    expect(t.calls.where((v) => v.$1 == 'export'), hasLength(3));
+    e.dispose();
+    c.dispose();
+  });
+
+  test(
+    'automatically cleaned cached file is re-exported on the same double-click',
+    () async {
+      final t = EntryTransport();
+      final c = BrowserController(t);
+      await c.open('/outer.tar');
+      final opener = FileOpener();
+      final e = EntryOpenController(c, opener, '/private');
+      await e.open(0);
+      t.expired = true;
+      await e.open(0);
+      expect(c.operations.error, isNull);
+      expect(opener.opened, hasLength(2));
+      expect(t.calls.where((v) => v.$1 == 'export'), hasLength(2));
+      e.dispose();
+      c.dispose();
+    },
+  );
+
+  test('full export storage reports actionable preparation failure and retries after release', () async {
+    final t = EntryTransport()..full = true;
+    final c = BrowserController(t);
+    await c.open('/outer.tar');
+    final opener = FileOpener();
+    final e = EntryOpenController(c, opener, '/private');
+    await e.open(0);
+    expect(c.operations.temporaryExportLimit, true);
+    expect(c.operations.operation, 'export');
+    expect(opener.opened, isEmpty);
+    expect(t.calls.where((v) => v.$1 == 'export'), isEmpty);
+    t.full = false;
+    await e.open(0);
+    expect(c.operations.error, isNull);
+    expect(c.operations.temporaryExportLimit, false);
+    expect(opener.opened, hasLength(1));
+    e.dispose();
+    c.dispose();
+  });
+
   testWidgets(
     'double-click and keyboard back work after reopening the archive view',
     (tester) async {

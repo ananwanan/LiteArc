@@ -1,4 +1,5 @@
 #include <ananarchiver/application/archive_service.h>
+#include <ananarchiver/application/temp_file_manager.h>
 #include <ananarchiver/libarchive_reader.h>
 #include <ananarchiver/libarchive_writer.h>
 #include <ananarchiver/password.h>
@@ -114,18 +115,31 @@ Result<TaskId> ArchiveService::open(const std::filesystem::path& path, std::stri
 }
 
 Result<TaskId> ArchiveService::extract(const std::filesystem::path& path, ExtractionRequest request,
-                                       SelectionResolver selection) {
+                                       SelectionResolver selection, TempFileManager* exports) {
     const PasswordGuard guard{request.password ? &*request.password : nullptr};
     auto owned = std::make_shared<ArchiveOperation>();
     owned->extraction = std::move(request);
     return tasks_.start(
         TaskType::ExtractArchive,
-        [path, owned, factory = factory_,
+        [path, owned, factory = factory_, exports,
          selection = std::move(selection)](TaskContext& context) -> Result<void> {
             if (selection) {
                 auto resolved = selection(owned->extraction, context.cancellation());
                 if (!resolved)
                     return resolved;
+            }
+            struct ExportCompletion {
+                TempFileManager* manager{};
+                const std::filesystem::path& root;
+                ~ExportCompletion() { if (manager) manager->finish(root); }
+            } completion{nullptr, owned->extraction.destination};
+            if (exports) {
+                auto budget = exports->begin(owned->extraction.destination);
+                if (!budget)
+                    return std::unexpected(budget.error());
+                completion.manager = exports;
+                owned->extraction.limits.maxTotalBytes = *budget;
+                owned->extraction.limits.maxEntryBytes = *budget;
             }
             auto reader = factory();
             if (!reader)

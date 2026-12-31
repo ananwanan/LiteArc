@@ -205,7 +205,7 @@ ABI v1 layouts and existing exports are unchanged. `AA_FEATURE_DESKTOP_EXPORT`
 advertises `aa_browser_export`, `aa_export_control`, and `aa_export_result_release`.
 Export extraction uses the existing native archive/query/selection handles and
 returns a normal engine task ID; it forces rename/skip-links and conservative
-10,000 source-entry / 512 MiB declared+expanded / ten-minute budgets. Limits apply
+10,000 source-entry / remaining shared bytes declared+expanded / ten-minute budgets. Limits apply
 to the source scan too; large sources may be refused even for a small selection.
 The regular extraction functions keep their existing limits.
 
@@ -217,12 +217,17 @@ cleanup errors (6). Outputs are provider-owned complete UTF-8 values/errors and
 may outlive the engine; release each with `aa_export_result_release`. Path-based
 controls accept only exact roots registered by that manager, not arbitrary
 recursive-delete destinations. Restored or handed-off roots cannot be used for
-new extraction. A private store has an OS process lock and four durable slots.
+new extraction. A private store has an OS process lock and a shared 2 GiB byte budget,
+including a minimum 4 KiB charge per root. Workers reserve remaining space before
+writing, then settle actual bytes on success, failure or cancellation. Busy or
+failed cleanup remains charged; another export cannot spend an active reservation.
 
-The manager is shared Application code, including the Qt adapter. Recursive
-deletion/retry runs on its owned jthread, including Windows extended paths; final
-engine shutdown waits off UI. Unhanded roots are cleaned on exit. Handed-off roots
-survive exit/restart because file-URI consumers can defer reads indefinitely.
-They count against capacity until explicit completed-copy release. There is no
-claim that drag-end proves target completion, and no unsafe automatic TTL for
-handed-off data. Cleanup errors retain precise paths and are polled by the UI.
+The manager is shared Application code. Recursive deletion/retry runs on its owned
+jthread, including Windows extended paths; final shutdown waits off UI. Unhanded
+roots are cleaned on exit. Handed-off roots survive exit/restart within a ten-minute
+grace renewed by actions 2/3/8; expiration automatically reclaims idle roots. Existing
+export-0..3 roots are adopted alongside dynamically named roots. Windows probes every
+file before deleting siblings and retries sharing conflicts; POSIX locks are advisory.
+This cannot detect an app that closed its handle but intends to reopen later. Drag-end
+still does not prove completion. Explicit discard remains optional. Active worker and
+nested-browser holds prevent expiration; discard during extraction waits for its worker.

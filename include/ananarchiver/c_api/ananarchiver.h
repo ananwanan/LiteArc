@@ -414,13 +414,15 @@ AA_API void AA_CALL aa_capability_batch_release(const aa_capability_batch* batch
  * on the managed binding worker. Extraction remains an asynchronous task.
  * action: 1 create (path=private application exports parent), 2 collect direct
  * children, 3 hand off, 4 discard, 5 list retained roots, 6 drain cleanup errors, 7 initialize/list
- * durable store (path=parent). A handed-off root survives close/shutdown/restart. Explicit discard
- * asserts that the target has finished reading. Never discard on native drag-end alone. Four
- * durable slots, 256 top-level paths, 1 MiB output text.
+ * durable store (path=parent). Handed-off roots survive shutdown/restart within a ten-minute
+ * grace renewed on reuse; expired idle roots are reclaimed automatically. Explicit discard
+ * asserts that the target has finished reading. Never discard on native drag-end alone.
+ * Shared 2 GiB byte budget (including a 4 KiB minimum per root), 256 top-level paths, 1 MiB text.
  * action 8 resolves the sole regular file within an owned root (path=root),
  * including parent directories. Links are skipped; multiple/no files fail.
  * Traversal is bounded to 10,000 nodes and depth 256. No archive path is joined
- * by the caller. Like action 2, action 8 holds the root until discard/shutdown. */
+ * by the caller. Actions 2/8 hold unhanded roots until discard/shutdown; handed-off roots renew
+ * their grace. Windows sharing checks defer deletion of open files; POSIX locks are advisory. */
 typedef struct aa_export_request {
     uint32_t struct_size;
     uint32_t action;
@@ -439,7 +441,7 @@ AA_API aa_status AA_CALL aa_export_control(aa_engine* engine, const aa_export_re
                                            const aa_error** error) AA_NOEXCEPT;
 AA_API void AA_CALL aa_export_result_release(const aa_export_result* result) AA_NOEXCEPT;
 /* Same selection/ownership rules as aa_browser_extract. Enforces
- * 10,000 source entries / 512 MiB cumulative declared and expanded data,
+ * 10,000 source entries / remaining shared export bytes (declared and expanded data),
  * ten minutes, skip links and rename duplicate outputs. The
  * destination must be a root created by aa_export_control in this engine. */
 AA_API aa_status AA_CALL aa_browser_export(aa_engine* engine, aa_archive_id archive,

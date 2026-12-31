@@ -58,8 +58,9 @@ Future<int?> showExtractionOptions(
 Future<void> showRetainedExports(
   BuildContext context,
   ExportController e,
-  BrowserController controller,
-) async {
+  BrowserController controller, {
+  void Function(String)? onReleased,
+}) async {
   try {
     final result = await e.retained();
     if (!context.mounted) return;
@@ -93,6 +94,7 @@ Future<void> showRetainedExports(
                 try {
                   for (final root in result.paths) {
                     await e.release(root);
+                    onReleased?.call(root);
                   }
                 } catch (error) {
                   controller.operations.reportFailure(error);

@@ -4,8 +4,9 @@ import '../controllers/operation_controller.dart';
 import '../l10n/app_localizations.dart';
 
 class OperationPanel extends StatefulWidget {
-  const OperationPanel(this.controller, {super.key});
+  const OperationPanel(this.controller, {super.key, this.manageExports});
   final OperationController controller;
+  final VoidCallback? manageExports;
   @override
   State<OperationPanel> createState() => _OperationPanelState();
 }
@@ -65,7 +66,7 @@ class _OperationPanelState extends State<OperationPanel> {
                   child: Text(
                     c.waitingForPassword
                         ? l.password
-                        : '${l.operation(c.operation ?? 'open')} · ${l.taskState('s${p?.state ?? 1}')}',
+                        : '${l.operation(c.operation ?? 'open')} · ${l.taskState('s${error != null ? 6 : p?.state ?? 1}')}',
                   ),
                 ),
                 TextButton(
@@ -182,7 +183,16 @@ class _OperationPanelState extends State<OperationPanel> {
               if (answerError != null) Text(answerError!),
             ],
             if (error != null && !c.waitingForPassword) ...[
-              Text(l.errorMessage('e${error.code}')),
+              Text(
+                c.temporaryExportLimit
+                    ? l.exportCapacityReached
+                    : l.errorMessage('e${error.code}'),
+              ),
+              if (c.temporaryExportLimit && widget.manageExports != null)
+                TextButton(
+                  onPressed: widget.manageExports,
+                  child: Text(l.exportFiles),
+                ),
               if (error.code == 12 || error.code == 13) Text(l.cleanupNotice),
               TextButton(
                 onPressed: () => showDialog<void>(
