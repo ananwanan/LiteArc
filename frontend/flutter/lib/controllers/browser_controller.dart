@@ -78,7 +78,7 @@ class BrowserController extends ChangeNotifier {
   final folderWindows = <String, BrowserPage>{};
   final expanded = <String>{};
   final selection = RowSelection();
-  final _folderPending = <String>{};
+  final _folderPending = <String, Future<void>>{};
   int generation = 0,
       query = 0,
       archive = 0,
@@ -234,7 +234,6 @@ class BrowserController extends ChangeNotifier {
       indexBytes = r.indexBytes;
       if (!temporary) onOpened?.call(source);
       await refresh();
-      if (!_disposed && archive != 0) unawaited(loadFolders(''));
     } catch (e) {
       _failure(e, token);
     } finally {
@@ -295,6 +294,7 @@ class BrowserController extends ChangeNotifier {
       busy = false;
       notifyListeners();
       await ensureWindow(0);
+      if (_valid(token) && !isLocal) await _revealFolder(token);
     } catch (e) {
       _failure(e, token);
     } finally {
@@ -424,16 +424,32 @@ class BrowserController extends ChangeNotifier {
 
   Future<void> loadFolders(String parentFolder, {int offset = 0}) async {
     if (archive == 0 || _disposed) return;
-    final key = '$parentFolder\u0000$offset';
-    if (_folderPending.contains(key) || _folderPending.length >= 2) return;
-    _folderPending.add(key);
+    final token = generation;
+    final key = '$token\u0000$parentFolder\u0000$offset';
+    while (_valid(token)) {
+      final pending = _folderPending[key];
+      if (pending != null) return pending;
+      if (_folderPending.length < 2) break;
+      await Future.any(_folderPending.values);
+    }
+    if (!_valid(token)) return;
+    final pending = _loadFolders(parentFolder, offset, token);
+    _folderPending[key] = pending;
+    try {
+      await pending;
+    } finally {
+      _folderPending.remove(key);
+    }
+  }
+
+  Future<void> _loadFolders(String parentFolder, int offset, int token) async {
     final currentArchive = archive;
     try {
       final p = await transport.request('folders', {
         'folder': parentFolder,
         'offset': offset,
       });
-      if (_disposed || currentArchive != archive || p.archive != archive) {
+      if (!_valid(token) || currentArchive != archive || p.archive != archive) {
         return;
       }
       folderWindows.remove(parentFolder);
@@ -446,10 +462,43 @@ class BrowserController extends ChangeNotifier {
       }
       notifyListeners();
     } catch (e) {
-      if (!_disposed && currentArchive == archive) _failure(e, generation);
-    } finally {
-      _folderPending.remove(key);
+      if (currentArchive == archive) _failure(e, token);
     }
+  }
+
+  Future<void> _revealFolder(int token) async {
+    // Keep only a bounded branch of the native hierarchy, never a second index.
+    final branch = <String>[folder];
+    while (branch.last.isNotEmpty && branch.length < maxFolderWindows) {
+      branch.add(parent(branch.last));
+    }
+    final ancestors = branch.reversed.toList();
+    treeRoot = ancestors.first;
+    for (var i = 0; i < ancestors.length; i++) {
+      final value = ancestors[i];
+      final cached = folderWindows.remove(value);
+      if (cached != null) {
+        // Keep this branch ahead of old siblings.
+        folderWindows[value] = cached;
+      } else {
+        await loadFolders(value);
+      }
+      if (!_valid(token)) return;
+      final page = folderWindows[value];
+      if (page == null) return;
+      if (i + 1 < ancestors.length &&
+          !page.rows.any((row) => row.path == ancestors[i + 1])) {
+        // The child can be outside the parent's bounded page. Focus that subtree
+        // instead of scanning all siblings or inventing a native row identity.
+        treeRoot = ancestors[i + 1];
+      }
+      expanded.remove(value);
+      expanded.add(value);
+      while (expanded.length > maxFolderWindows) {
+        expanded.remove(expanded.first);
+      }
+    }
+    notifyListeners();
   }
 
   Future<void> focusTree(String value) async {
@@ -461,7 +510,8 @@ class BrowserController extends ChangeNotifier {
 
   Future<void> expand(String value) async {
     if (_disposed) return;
-    if (expanded.remove(value)) {
+    if (expanded.contains(value) && folderWindows.containsKey(value)) {
+      expanded.remove(value);
       notifyListeners();
       return;
     }

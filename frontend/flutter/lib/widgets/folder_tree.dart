@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:litearc_binding/litearc_binding.dart';
 
@@ -94,28 +96,38 @@ class FolderTree extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       onPressed: () => c.expand(row.path),
                       icon: Transform.rotate(
-                        angle: c.expanded.contains(row.path) ? 1.5708 : 0,
+                        angle: c.expanded.contains(row.path)
+                            ? math.pi
+                            : math.pi / 2,
                         child: const AppIcon('chevron', size: 14),
                       ),
                     ),
                     Expanded(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          alignment: Alignment.centerLeft,
-                        ),
-                        onPressed: () => c.navigate(row.path),
-                        child: Row(
-                          children: [
-                            const AppIcon('folder', size: 17),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                row.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                      child: Semantics(
+                        selected: row.path == c.folder,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                            backgroundColor: row.path == c.folder
+                                ? Theme.of(context)
+                                      .colorScheme
+                                      .secondaryContainer
+                                : null,
+                          ),
+                          onPressed: () => c.navigate(row.path),
+                          child: Row(
+                            children: [
+                              const AppIcon('folder', size: 17),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  row.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
