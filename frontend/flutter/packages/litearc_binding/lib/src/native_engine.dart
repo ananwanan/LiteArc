@@ -17,6 +17,7 @@ class NativeEngine {
       check(api.aa_get_api_info(info), nullptr);
       directoryBrowser = info.ref.features & AA_FEATURE_DIRECTORY_BROWSER != 0;
       testDelete = info.ref.features & AA_FEATURE_TEST_DELETE != 0;
+      rename = info.ref.features & AA_FEATURE_RENAME != 0;
       singleFileExport = info.ref.features & AA_FEATURE_SINGLE_FILE_EXPORT != 0;
       if (info.ref.abi_version != AA_ABI_VERSION ||
           info.ref.features & AA_FEATURE_BROWSER == 0 ||
@@ -41,6 +42,7 @@ class NativeEngine {
   bool singleFileExport = false;
   bool directoryBrowser = false;
   bool testDelete = false;
+  bool rename = false;
   late final Pointer<aa_engine> engine;
   int archive = 0, query = 0, task = 0;
 
@@ -221,7 +223,26 @@ class NativeEngine {
     final t = a<Uint64>();
     final error = a<Pointer<aa_error>>();
     int status;
-    if (op == 'test' || op == 'delete') {
+    if (op == 'rename') {
+      if (!rename) {
+        throw const BrowserFailure(
+          AA_ABI_MISMATCH,
+          AA_ERROR_UNSUPPORTED_OPERATION,
+          'Renaming requires a matching native library',
+        );
+      }
+      final name = a<aa_string>();
+      string(name.ref, args['name'] as String, a);
+      status = api.aa_browser_rename(
+        engine,
+        args['archive'] as int,
+        args['query'] as int,
+        args['selection'] as int,
+        name.ref,
+        t,
+        error,
+      );
+    } else if (op == 'test' || op == 'delete') {
       if (!testDelete) {
         throw const BrowserFailure(
           AA_ABI_MISMATCH,
@@ -433,6 +454,7 @@ class NativeEngine {
         s.elapsed_ms,
         taskId: s.task_id,
         canDelete: testDelete && s.flags & AA_ARCHIVE_CAN_DELETE != 0,
+        canRename: rename && s.flags & AA_ARCHIVE_CAN_RENAME != 0,
         bytes: s.processed_bytes,
         totalBytes: s.flags & AA_HAS_TOTAL_BYTES != 0 ? s.total_bytes : null,
         totalEntries: s.flags & AA_HAS_TOTAL_ENTRIES != 0
@@ -471,6 +493,25 @@ class NativeEngine {
         entryCount: r.entry_count,
         folderCount: r.folder_count,
         indexBytes: r.index_bytes,
+        archiveInfo:
+            r.struct_size >= sizeOf<aa_browser_result>() &&
+                r.info_flags & AA_INFO_HAS_ARCHIVE != 0
+            ? ArchiveDetails(
+                formatName: text(r.format_name),
+                encrypted: r.info_flags & AA_INFO_ENCRYPTED != 0,
+                fileCount: r.file_count,
+                archiveBytes:
+                    r.info_flags & AA_INFO_HAS_ARCHIVE_BYTES != 0 &&
+                        r.archive_bytes >= 0
+                    ? r.archive_bytes
+                    : null,
+                unpackedBytes:
+                    r.info_flags & AA_INFO_HAS_UNPACKED_BYTES != 0 &&
+                        r.unpacked_bytes >= 0
+                    ? r.unpacked_bytes
+                    : null,
+              )
+            : null,
         offset: r.offset,
         total: r.total_rows,
         transferBytes: r.transfer_bytes,

@@ -143,6 +143,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'directoryPage': 'Loading local files',
       'test': 'Testing archive',
       'delete': 'Deleting entries',
+      'rename': 'Renaming entry',
       'other': 'Archive task',
     });
     return '$_temp0';
@@ -434,4 +435,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String deleteConfirmation(int count) {
     return 'Delete $count selected items and all contents of selected folders? This rewrites the archive and cannot be undone after completion.';
   }
+
+  @override
+  String get renameNewName => 'New name';
+
+  @override
+  String get renameHint =>
+      'The archive will be rewritten. Renaming a folder also updates the paths of all items inside it.';
+
+  @override
+  String get renameInvalidName =>
+      'Enter one name without path separators, control characters, “.” or “..”.';
+
+  @override
+  String get archiveInfoTitle => 'Archive information';
+
+  @override
+  String get archiveInfoPath => 'Archive path';
+
+  @override
+  String get archiveInfoFormat => 'Detected format';
+
+  @override
+  String get archiveInfoArchiveSize => 'Archive size';
+
+  @override
+  String get archiveInfoUnpackedSize => 'Total regular file size';
+
+  @override
+  String get archiveInfoEntryCount => 'Archive entries';
+
+  @override
+  String get archiveInfoFileCount => 'Regular file entries';
+
+  @override
+  String get archiveInfoFolderCount => 'Folders (including implicit folders)';
+
+  @override
+  String get archiveInfoEncrypted => 'Encrypted entries';
+
+  @override
+  String get archiveInfoEditing => 'Archive editing';
+
+  @override
+  String get archiveInfoEditable => 'Supported';
+
+  @override
+  String get archiveInfoReadOnly => 'Unavailable';
+
+  @override
+  String get archiveInfoYes => 'Yes';
+
+  @override
+  String get archiveInfoNo => 'No';
+
+  @override
+  String get archiveInfoSnapshot =>
+      'Information from the complete archive metadata read when opened. Duplicate entries count separately. Listing metadata does not verify file integrity.';
 }

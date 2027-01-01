@@ -339,6 +339,53 @@ class LiteArcNative {
         )
       >();
 
+  int aa_browser_rename(
+    ffi.Pointer<aa_engine> engine,
+    int archive,
+    int query,
+    int selection,
+    aa_string new_name,
+    ffi.Pointer<ffi.Uint64> task,
+    ffi.Pointer<ffi.Pointer<aa_error>> error,
+  ) {
+    return _aa_browser_rename(
+      engine,
+      archive,
+      query,
+      selection,
+      new_name,
+      task,
+      error,
+    );
+  }
+
+  late final _aa_browser_renamePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Uint32 Function(
+            ffi.Pointer<aa_engine>,
+            ffi.Uint64,
+            ffi.Uint64,
+            ffi.Uint64,
+            aa_string,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Pointer<aa_error>>,
+          )
+        >
+      >('aa_browser_rename');
+  late final _aa_browser_rename = _aa_browser_renamePtr
+      .asFunction<
+        int Function(
+          ffi.Pointer<aa_engine>,
+          int,
+          int,
+          int,
+          aa_string,
+          ffi.Pointer<ffi.Uint64>,
+          ffi.Pointer<ffi.Pointer<aa_error>>,
+        )
+      >();
+
   int aa_browser_request_folders(
     ffi.Pointer<aa_engine> arg0,
     ffi.Pointer<aa_browser_folder_page_request> arg1,
@@ -861,6 +908,8 @@ const int AA_ABI_VERSION = 1;
 
 const int AA_ARCHIVE_CAN_DELETE = 64;
 
+const int AA_ARCHIVE_CAN_RENAME = 128;
+
 const int AA_ARCHIVE_ENCRYPTED = 16;
 
 const int AA_ARCHIVE_ERROR = 8;
@@ -937,6 +986,8 @@ const int AA_FEATURE_METADATA_STREAM = 8;
 
 const int AA_FEATURE_OPEN = 1;
 
+const int AA_FEATURE_RENAME = 2048;
+
 const int AA_FEATURE_SINGLE_FILE_EXPORT = 128;
 
 const int AA_FEATURE_TEST_DELETE = 1024;
@@ -966,6 +1017,14 @@ const int AA_HAS_ETA = 4;
 const int AA_HAS_TOTAL_BYTES = 1;
 
 const int AA_HAS_TOTAL_ENTRIES = 2;
+
+const int AA_INFO_ENCRYPTED = 8;
+
+const int AA_INFO_HAS_ARCHIVE = 1;
+
+const int AA_INFO_HAS_ARCHIVE_BYTES = 2;
+
+const int AA_INFO_HAS_UNPACKED_BYTES = 4;
 
 const int AA_INTERNAL_ERROR = 7;
 
@@ -1052,6 +1111,8 @@ const int AA_TASK_FAILED = 6;
 const int AA_TASK_OPEN = 1;
 
 const int AA_TASK_PENDING = 1;
+
+const int AA_TASK_RENAME = 7;
 
 const int AA_TASK_RUNNING = 2;
 
@@ -1236,33 +1297,22 @@ final class aa_browser_result extends ffi.Struct {
 
   external ffi.Pointer<aa_browser_row> rows;
 
-  static ffi.Pointer<aa_browser_result> $allocate(
-    ffi.Allocator $allocator, {
-    required int struct_size,
-    required int count,
-    required int archive,
-    required int query,
-    required int selection,
-    required int entry_count,
-    required int folder_count,
-    required int index_bytes,
-    required int offset,
-    required int total_rows,
-    required int transfer_bytes,
-    required ffi.Pointer<aa_browser_row> rows,
-  }) => $allocator<aa_browser_result>()
-    ..ref.struct_size = struct_size
-    ..ref.count = count
-    ..ref.archive = archive
-    ..ref.query = query
-    ..ref.selection = selection
-    ..ref.entry_count = entry_count
-    ..ref.folder_count = folder_count
-    ..ref.index_bytes = index_bytes
-    ..ref.offset = offset
-    ..ref.total_rows = total_rows
-    ..ref.transfer_bytes = transfer_bytes
-    ..ref.rows = rows;
+  @ffi.Uint32()
+  external int info_flags;
+
+  @ffi.Uint32()
+  external int info_reserved;
+
+  external aa_string format_name;
+
+  @ffi.Uint64()
+  external int archive_bytes;
+
+  @ffi.Uint64()
+  external int unpacked_bytes;
+
+  @ffi.Uint64()
+  external int file_count;
 }
 
 final class aa_browser_row extends ffi.Struct {

@@ -35,7 +35,7 @@ void main() {
     expect(sizeOf<aa_string>(), 16);
     expect(sizeOf<aa_entry>(), 64);
     expect(sizeOf<aa_browser_row>(), 96);
-    expect(sizeOf<aa_browser_result>(), 88);
+    expect(sizeOf<aa_browser_result>(), 136);
     expect(sizeOf<aa_browser_query_request>(), 56);
     expect(sizeOf<aa_browser_page_request>(), 40);
     expect(sizeOf<aa_browser_folder_page_request>(), 48);

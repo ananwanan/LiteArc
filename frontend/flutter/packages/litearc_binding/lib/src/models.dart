@@ -29,6 +29,20 @@ class BrowserRow {
   final bool folder;
 }
 
+class ArchiveDetails {
+  const ArchiveDetails({
+    required this.formatName,
+    required this.encrypted,
+    required this.fileCount,
+    this.archiveBytes,
+    this.unpackedBytes,
+  });
+  final String formatName;
+  final bool encrypted;
+  final int fileCount;
+  final int? archiveBytes, unpackedBytes;
+}
+
 class BrowserPage {
   const BrowserPage({
     this.archive = 0,
@@ -45,6 +59,7 @@ class BrowserPage {
     this.paths = const [],
     this.failures = const [],
     this.classification = '',
+    this.archiveInfo,
   });
   final int archive,
       query,
@@ -60,6 +75,7 @@ class BrowserPage {
   final List<String> paths;
   final List<BrowserFailure> failures;
   final String classification;
+  final ArchiveDetails? archiveInfo;
 }
 
 class TaskProgress {
@@ -78,6 +94,7 @@ class TaskProgress {
     this.conflict,
     this.error,
     this.canDelete = false,
+    this.canRename = false,
   });
   final String operation;
   final int state, entries, elapsedMs;
@@ -88,6 +105,7 @@ class TaskProgress {
   final TaskConflict? conflict;
   final BrowserFailure? error;
   final bool canDelete;
+  final bool canRename;
   bool get terminal => state == 4 || state == 5 || state == 6;
   bool get isArchiveOperation =>
       operation == 'extractAll' ||
@@ -95,6 +113,7 @@ class TaskProgress {
       operation == 'compress' ||
       operation == 'test' ||
       operation == 'delete' ||
+      operation == 'rename' ||
       operation == 'export';
 }
 

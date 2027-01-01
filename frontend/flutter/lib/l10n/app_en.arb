@@ -61,7 +61,7 @@
       }
     }
   },
-  "operation": "{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} test{Testing archive} delete{Deleting entries} other{Archive task}}",
+  "operation": "{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} test{Testing archive} delete{Deleting entries} rename{Renaming entry} other{Archive task}}",
   "@operation": {
     "placeholders": {
       "value": {
@@ -201,5 +201,23 @@
         "type": "int"
       }
     }
-  }
+  },
+  "renameNewName": "New name",
+  "renameHint": "The archive will be rewritten. Renaming a folder also updates the paths of all items inside it.",
+  "renameInvalidName": "Enter one name without path separators, control characters, “.” or “..”.",
+  "archiveInfoTitle": "Archive information",
+  "archiveInfoPath": "Archive path",
+  "archiveInfoFormat": "Detected format",
+  "archiveInfoArchiveSize": "Archive size",
+  "archiveInfoUnpackedSize": "Total regular file size",
+  "archiveInfoEntryCount": "Archive entries",
+  "archiveInfoFileCount": "Regular file entries",
+  "archiveInfoFolderCount": "Folders (including implicit folders)",
+  "archiveInfoEncrypted": "Encrypted entries",
+  "archiveInfoEditing": "Archive editing",
+  "archiveInfoEditable": "Supported",
+  "archiveInfoReadOnly": "Unavailable",
+  "archiveInfoYes": "Yes",
+  "archiveInfoNo": "No",
+  "archiveInfoSnapshot": "Information from the complete archive metadata read when opened. Duplicate entries count separately. Listing metadata does not verify file integrity."
 }

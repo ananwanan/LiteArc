@@ -1,6 +1,6 @@
 {
   "header": "include/ananarchiver/c_api/ananarchiver.h",
-  "sha256": "342898537394816d5d13671fab509026f74eed6366d557a9571a6bf4abda4057",
+  "sha256": "ae32b68b1ccd8c8b44e3b86c5106d2a7e672e18ba45f8fd53c8e8450c8b67414",
   "generator": "ffigen (version recorded in package pubspec.lock)",
   "dart": "3.14.4 (stable) (Tue Dec 15 00:00:34 2026 -0800) on \"windows_x64\"",
   "abi": 1,

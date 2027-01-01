@@ -185,6 +185,59 @@ class Reader final : public ArchiveReader {
         return {};
     }
 };
+class SummaryReader final : public ArchiveReader {
+  public:
+    explicit SummaryReader(std::vector<ArchiveEntry> entries) : entries_(std::move(entries)) {}
+    Result<ArchiveInfo> open(const std::filesystem::path& path, CancellationToken) override {
+        ArchiveInfo result;
+        result.path = path;
+        result.formatName = "synthetic metadata";
+        result.canDelete = true;
+        result.canRename = true;
+        return result;
+    }
+    Result<void> enumerate(const EntryCallback& callback, CancellationToken) override {
+        for (const auto& entry : entries_)
+            if (!callback(entry))
+                return std::unexpected(ArchiveError{ArchiveErrorCode::Cancelled, "Cancelled", {}, {}});
+        return {};
+    }
+  private:
+    std::vector<ArchiveEntry> entries_;
+};
+void archiveSummary() {
+    for (int mode = 0; mode < 3; ++mode) {
+        auto first = item(0, "implicit/one.txt");
+        auto second = item(1, "implicit/two.txt");
+        first.size = 5;
+        second.size = 3;
+        second.encrypted = true; // Not visible while probing the first header.
+        if (mode == 1) second.sizeKnown = false;
+        if (mode == 2) first.size = ~std::uint64_t{0};
+        TaskManager tasks;
+        BrowserService browser(tasks, [first, second] {
+            return std::make_unique<SummaryReader>(std::vector<ArchiveEntry>{first, second});
+        });
+        const auto opened = value(browser.open("synthetic-summary"));
+        const auto terminal = wait(tasks, opened.task);
+        check(terminal.state == TaskState::Succeeded, "summary metadata open failed");
+        const auto summary = tasks.browserResult(opened.task);
+        check(summary && summary->fileCount == 2 && summary->folderCount == 1,
+              "summary file/folder counts");
+        check(!summary->archiveBytes, "synthetic source must not invent archive size");
+        check(summary->archiveInfo && summary->archiveInfo->encrypted &&
+                  !summary->archiveInfo->canDelete && !summary->archiveInfo->canRename,
+              "late encrypted entries must disable editing");
+        check(terminal.archive && terminal.archive->encrypted && !terminal.archive->canRename,
+              "terminal progress must include complete encryption information");
+        check(mode == 0 ? summary->unpackedBytes == 8 : !summary->unpackedBytes,
+              "unknown/overflowed sizes must not be reported as complete totals");
+        tasks.release(opened.task);
+        browser.close(opened.archive);
+        browser.reclaim();
+    }
+    std::cout << "PASS whole archive summary, late encryption, unknown sizes and overflow\n";
+}
 void generations() {
     TaskManager tasks;
     auto entered = std::make_shared<std::atomic<bool>>();
@@ -289,6 +342,7 @@ int main(int argc, char** argv) {
         sortAndPages();
         budgets();
         generations();
+        archiveSummary();
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL " << error.what() << '\n';

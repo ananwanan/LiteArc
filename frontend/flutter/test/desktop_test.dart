@@ -199,8 +199,18 @@ void main() {
       final t = ExportRace();
       final c = BrowserController(t);
       await c.open('synthetic');
+      final selected = Completer<void>();
+      void selectionReady() {
+        if (c.canExtractSelected && !selected.isCompleted) selected.complete();
+      }
+
+      c.addListener(selectionReady);
       c.selectAll();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      try {
+        await selected.future.timeout(const Duration(seconds: 5));
+      } finally {
+        c.removeListener(selectionReady);
+      }
       final e = ExportController(c, 'private-parent');
       await e.prepare();
       expect(e.paths, ['private-root']);

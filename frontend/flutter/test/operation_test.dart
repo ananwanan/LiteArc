@@ -34,7 +34,8 @@ class OperationTransport extends SyntheticTransport {
         op == 'extractSelected' ||
         op == 'compress' ||
         op == 'test' ||
-        op == 'delete') {
+        op == 'delete' ||
+        op == 'rename') {
       return operation?.call(op, args) ?? Future.value(const BrowserPage());
     }
     return super.request(op, args);

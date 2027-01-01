@@ -9,7 +9,7 @@ struct BrowserResult final : aa_browser_result {
     std::vector<aa_browser_row> values;
     explicit BrowserResult(std::shared_ptr<const application::BrowserTaskResult> result)
         : aa_browser_result{}, source(std::move(result)) {
-        static_assert(sizeof(aa_browser_result) <= 128);
+        static_assert(sizeof(aa_browser_result) <= 192);
         static_assert(sizeof(aa_browser_row) <= application::MetadataIndex::rowWireBytes);
         struct_size = sizeof(aa_browser_result);
         archive = source->archive;
@@ -18,6 +18,20 @@ struct BrowserResult final : aa_browser_result {
         entry_count = source->entryCount;
         folder_count = source->folderCount;
         index_bytes = source->indexBytes;
+        if (source->archiveInfo) {
+            info_flags |= AA_INFO_HAS_ARCHIVE;
+            format_name = view(source->archiveInfo->formatName);
+            file_count = source->fileCount;
+            if (source->archiveInfo->encrypted) info_flags |= AA_INFO_ENCRYPTED;
+            if (source->archiveBytes) {
+                info_flags |= AA_INFO_HAS_ARCHIVE_BYTES;
+                archive_bytes = *source->archiveBytes;
+            }
+            if (source->unpackedBytes) {
+                info_flags |= AA_INFO_HAS_UNPACKED_BYTES;
+                unpacked_bytes = *source->unpackedBytes;
+            }
+        }
         offset = source->page.offset;
         total_rows = source->page.total;
         transfer_bytes = source->page.bytes;
@@ -39,6 +53,24 @@ struct BrowserResult final : aa_browser_result {
 } // namespace
 
 extern "C" {
+aa_status AA_CALL aa_browser_rename(aa_engine* engine, aa_archive_id archive, aa_query_id query,
+                                   aa_selection_id selection, aa_string new_name,
+                                   aa_task_id* task, const aa_error** error) noexcept {
+    if (task) *task = 0;
+    return boundary(error, [&]() -> aa_status {
+        if (!task || !archive || !query || !selection)
+            invalid("A native rename selection is required");
+        auto name = std::string(textInput(new_name));
+        if (name.empty()) invalid("A new name is required");
+        return withEngine(engine, [&]() -> aa_status {
+            if (!engine->browser->valid(archive, query, selection)) return AA_STALE_VIEW;
+            return submit(*engine, task, [&] {
+                return engine->browser->rename(archive, query, selection, std::move(name));
+            });
+        });
+    });
+}
+
 aa_status AA_CALL aa_browser_delete(aa_engine* engine, aa_archive_id archive, aa_query_id query,
                                    aa_selection_id selection, aa_task_id* task,
                                    const aa_error** error) noexcept {

@@ -21,6 +21,7 @@ class BrowserMenu extends StatelessWidget {
     required this.openSelected,
     required this.find,
     required this.delete,
+    required this.rename,
     required this.retainedExports,
     required this.onLocale,
     required this.onTheme,
@@ -39,6 +40,7 @@ class BrowserMenu extends StatelessWidget {
       toggleFolders;
   final ValueChanged<bool> extract;
   final VoidCallback delete;
+  final VoidCallback rename;
   final ValueChanged<Locale?> onLocale;
   final ValueChanged<ThemeMode> onTheme;
 
@@ -151,7 +153,11 @@ class BrowserMenu extends StatelessWidget {
                         l.deleteEntries,
                         c.canDeleteSelected ? delete : null,
                       ),
-                      planned(l.renameEntry),
+                      item(
+                        l.renameEntry,
+                        c.canRenameSelected ? rename : null,
+                        icon: Icons.drive_file_rename_outline,
+                      ),
                     ],
                     child: Text(l.menuCommands),
                   ),

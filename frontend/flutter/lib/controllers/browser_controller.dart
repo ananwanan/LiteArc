@@ -63,7 +63,10 @@ class BrowserController extends ChangeNotifier {
         p.isArchiveOperation ? operations.destination : null;
     _subscription = transport.progress.listen((p) {
       if (!_disposed && !isHome && !p.isArchiveOperation) {
-        if (p.operation == 'open') archiveCanDelete = p.canDelete;
+        if (p.operation == 'open') {
+          archiveCanDelete = p.canDelete;
+          archiveCanRename = p.canRename;
+        }
         progress = p;
         notifyListeners();
       }
@@ -91,6 +94,9 @@ class BrowserController extends ChangeNotifier {
   String? archiveLabel;
   bool temporaryArchive = false;
   bool archiveCanDelete = false;
+  ArchiveDetails? archiveInfo;
+  int archiveFolderCount = 0;
+  bool archiveCanRename = false;
   bool isLocal = false;
   final _back = <BrowserLocation>[];
   final _forward = <BrowserLocation>[];
@@ -203,6 +209,9 @@ class BrowserController extends ChangeNotifier {
     search = '';
     archive = 0;
     archiveCanDelete = false;
+    archiveInfo = null;
+    archiveFolderCount = 0;
+    archiveCanRename = false;
     entries = 0;
     indexBytes = 0;
     folderWindows.clear();
@@ -234,6 +243,8 @@ class BrowserController extends ChangeNotifier {
       if (!_valid(token)) return;
       archive = r.archive;
       entries = r.entryCount;
+      archiveInfo = r.archiveInfo;
+      archiveFolderCount = r.folderCount;
       indexBytes = r.indexBytes;
       if (!temporary) onOpened?.call(source);
       await refresh();
@@ -257,6 +268,8 @@ class BrowserController extends ChangeNotifier {
     _searchTimer?.cancel();
     _resetView();
     isLocal = true;
+    archiveInfo = null;
+    archiveFolderCount = 0;
     path = directory;
     archiveLabel = directory;
     temporaryArchive = false;
@@ -279,7 +292,11 @@ class BrowserController extends ChangeNotifier {
           : folder.isNotEmpty || !temporaryArchive || canBack);
 
   Future<void> refresh() async {
-    if (operations.busy && operations.operation == 'delete') return;
+    if (operations.busy &&
+        (operations.operation == 'delete' ||
+            operations.operation == 'rename')) {
+      return;
+    }
     if ((!isLocal && archive == 0) || _disposed) return;
     _resetView();
     final token = generation;
@@ -310,7 +327,11 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> navigate(String next) async {
-    if (operations.busy && operations.operation == 'delete') return;
+    if (operations.busy &&
+        (operations.operation == 'delete' ||
+            operations.operation == 'rename')) {
+      return;
+    }
     if (isLocal) {
       await openDirectory(next);
       return;
@@ -348,7 +369,11 @@ class BrowserController extends ChangeNotifier {
   }
 
   void setSearch(String value) {
-    if (operations.busy && operations.operation == 'delete') return;
+    if (operations.busy &&
+        (operations.operation == 'delete' ||
+            operations.operation == 'rename')) {
+      return;
+    }
     if (_disposed) return;
     if (search == value) return;
     search = value;
@@ -364,7 +389,9 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<void> setSort(int column) {
-    if (operations.busy && operations.operation == 'delete') {
+    if (operations.busy &&
+        (operations.operation == 'delete' ||
+            operations.operation == 'rename')) {
       return Future.value();
     }
     if (sort == column) {
@@ -654,6 +681,8 @@ class BrowserController extends ChangeNotifier {
     _searchTimer?.cancel();
     _resetView();
     path = null;
+    archiveInfo = null;
+    archiveFolderCount = 0;
     isLocal = false;
     archiveLabel = null;
     temporaryArchive = false;
@@ -710,6 +739,17 @@ class BrowserController extends ChangeNotifier {
       !operations.busy &&
       !operations.waitingForPassword;
 
+  BrowserRow? get selectedRow =>
+      selection.count == 1 ? rowAt(selection.ranges.single.$1) : null;
+
+  bool get canRenameSelected =>
+      canExtractSelected &&
+      selectedRow != null &&
+      archiveCanRename &&
+      !temporaryArchive &&
+      !operations.busy &&
+      !operations.waitingForPassword;
+
   Future<void> testArchive() async {
     if (_disposed ||
         isLocal ||
@@ -740,6 +780,32 @@ class BrowserController extends ChangeNotifier {
       _travelling = true;
       try {
         await open(source, label: label);
+      } finally {
+        _travelling = false;
+      }
+    }
+  }
+
+  Future<void> renameSelected(String name) async {
+    if (_disposed || !canRenameSelected || name == selectedRow!.name) return;
+    final source = path!;
+    final label = archiveLabel;
+    final parentFolder = folder;
+    final opening = _openVersion;
+    busy = true;
+    notifyListeners();
+    await operations.run('rename', {
+      'archive': archive,
+      'query': query,
+      'selection': selectionHandle,
+      'name': name,
+    });
+    // Every rewrite expires native identities, including failed/cancelled tasks.
+    if (!_disposed && opening == _openVersion && path == source) {
+      busy = false;
+      _travelling = true;
+      try {
+        await open(source, label: label, initialFolder: parentFolder);
       } finally {
         _travelling = false;
       }

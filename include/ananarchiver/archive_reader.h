@@ -22,6 +22,7 @@ struct ArchiveInfo {
     // Further encrypted entries can be discovered during enumeration.
     bool encrypted = false;
     bool canDelete = false; // Backend format/filter capability; revalidated before rewriting.
+    bool canRename = false; // Metadata/link/encryption constraints are rechecked by the worker.
 };
 
 using EntryCallback = std::function<bool(const ArchiveEntry&)>;
@@ -67,6 +68,13 @@ public:
                                 CancellationToken = {}) {
         return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
                                             "Reader does not support archive rewriting", {}, {}});
+    }
+    virtual Result<void> rename(const RenameRequest&, const ProgressCallback& = {},
+                                CancellationToken = {}) {
+        return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
+                                            "Reader does not support archive renaming",
+                                            {},
+                                            {}});
     }
 };
 

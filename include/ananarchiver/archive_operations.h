@@ -18,4 +18,14 @@ struct DeleteRequest {
     std::optional<ArchiveSourceVersion> expectedSource;
 };
 
+// One entry ordinal or one directory path (including implicit directories).
+// newName is a single basename; moving entries between directories is separate.
+struct RenameRequest {
+    std::optional<std::uint64_t> selectedIndex;
+    std::optional<std::string> selectedDirectoryPath;
+    std::string newName;
+    ExtractionLimits limits;
+    std::optional<ArchiveSourceVersion> expectedSource;
+};
+
 } // namespace ananarchiver

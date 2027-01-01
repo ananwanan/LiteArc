@@ -142,6 +142,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'directoryPage': '加载本地文件',
       'test': '测试压缩包',
       'delete': '删除归档条目',
+      'rename': '重命名条目',
       'other': '文件任务',
     });
     return '$_temp0';
@@ -429,6 +430,61 @@ class AppLocalizationsZh extends AppLocalizations {
   String deleteConfirmation(int count) {
     return '删除选中的 $count 项及所选文件夹的全部内容？此操作将重写压缩包，完成后无法撤销。';
   }
+
+  @override
+  String get renameNewName => '新名称';
+
+  @override
+  String get renameHint => '此操作将重写压缩包。重命名文件夹会同时更新其中所有条目的路径。';
+
+  @override
+  String get renameInvalidName => '请输入单个名称，不得含路径分隔符、控制字符，也不能为“.”或“..”。';
+
+  @override
+  String get archiveInfoTitle => '压缩包信息';
+
+  @override
+  String get archiveInfoPath => '压缩包路径';
+
+  @override
+  String get archiveInfoFormat => '检测到的格式';
+
+  @override
+  String get archiveInfoArchiveSize => '压缩包大小';
+
+  @override
+  String get archiveInfoUnpackedSize => '普通文件总大小';
+
+  @override
+  String get archiveInfoEntryCount => '归档条目数';
+
+  @override
+  String get archiveInfoFileCount => '普通文件条目数';
+
+  @override
+  String get archiveInfoFolderCount => '文件夹数（含隐式文件夹）';
+
+  @override
+  String get archiveInfoEncrypted => '包含加密条目';
+
+  @override
+  String get archiveInfoEditing => '归档编辑';
+
+  @override
+  String get archiveInfoEditable => '支持';
+
+  @override
+  String get archiveInfoReadOnly => '不可用';
+
+  @override
+  String get archiveInfoYes => '是';
+
+  @override
+  String get archiveInfoNo => '否';
+
+  @override
+  String get archiveInfoSnapshot =>
+      '信息来自打开时读取的完整归档元数据，同名条目分别计数。读取元数据不代表文件完整性校验通过。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -564,6 +620,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
       'directoryPage': '加载本地文件',
       'test': '测试压缩包',
       'delete': '删除归档条目',
+      'rename': '重命名条目',
       'other': '文件任务',
     });
     return '$_temp0';
@@ -851,4 +908,59 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String deleteConfirmation(int count) {
     return '删除选中的 $count 项及所选文件夹的全部内容？此操作将重写压缩包，完成后无法撤销。';
   }
+
+  @override
+  String get renameNewName => '新名称';
+
+  @override
+  String get renameHint => '此操作将重写压缩包。重命名文件夹会同时更新其中所有条目的路径。';
+
+  @override
+  String get renameInvalidName => '请输入单个名称，不得含路径分隔符、控制字符，也不能为“.”或“..”。';
+
+  @override
+  String get archiveInfoTitle => '压缩包信息';
+
+  @override
+  String get archiveInfoPath => '压缩包路径';
+
+  @override
+  String get archiveInfoFormat => '检测到的格式';
+
+  @override
+  String get archiveInfoArchiveSize => '压缩包大小';
+
+  @override
+  String get archiveInfoUnpackedSize => '普通文件总大小';
+
+  @override
+  String get archiveInfoEntryCount => '归档条目数';
+
+  @override
+  String get archiveInfoFileCount => '普通文件条目数';
+
+  @override
+  String get archiveInfoFolderCount => '文件夹数（含隐式文件夹）';
+
+  @override
+  String get archiveInfoEncrypted => '包含加密条目';
+
+  @override
+  String get archiveInfoEditing => '归档编辑';
+
+  @override
+  String get archiveInfoEditable => '支持';
+
+  @override
+  String get archiveInfoReadOnly => '不可用';
+
+  @override
+  String get archiveInfoYes => '是';
+
+  @override
+  String get archiveInfoNo => '否';
+
+  @override
+  String get archiveInfoSnapshot =>
+      '信息来自打开时读取的完整归档元数据，同名条目分别计数。读取元数据不代表文件完整性校验通过。';
 }

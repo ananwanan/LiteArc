@@ -151,6 +151,9 @@ SnapshotResult::SnapshotResult(application::TaskSnapshot snapshot)
     case application::TaskType::DeleteEntries:
         type = AA_TASK_DELETE;
         break;
+    case application::TaskType::RenameEntry:
+        type = AA_TASK_RENAME;
+        break;
     }
     switch (source.state) {
     case application::TaskState::Pending:
@@ -198,6 +201,8 @@ SnapshotResult::SnapshotResult(application::TaskSnapshot snapshot)
             flags |= AA_ARCHIVE_ENCRYPTED;
         if (source.archive->canDelete)
             flags |= AA_ARCHIVE_CAN_DELETE;
+        if (source.archive->canRename)
+            flags |= AA_ARCHIVE_CAN_RENAME;
     }
     if (source.error) {
         failure = std::make_unique<ErrorResult>(*source.error);

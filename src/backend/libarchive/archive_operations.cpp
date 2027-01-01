@@ -106,8 +106,8 @@ bool canRewriteArchive(archive* handle) {
 
 Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits readLimits,
                             std::string_view password, const DeleteRequest* deletion,
-                            const ExtractionLimits& limits, const ProgressCallback& callback,
-                            CancellationToken cancellation) {
+                            const RenameRequest* rename, const ExtractionLimits& limits,
+                            const ProgressCallback& callback, CancellationToken cancellation) {
     std::unique_ptr<detail::AtomicArchiveOutput> output;
     auto perform = [&]() -> Result<void> {
         if (path.empty())
@@ -149,20 +149,73 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
         };
         std::unordered_set<std::uint64_t> indices;
         std::unordered_set<std::string> directories;
+        DeleteRequest renameSelection;
+        const auto* selection = deletion;
+        std::string renameFrom, renameTo;
+        bool renameDirectory = false;
+        struct RenamePath {
+            std::string path;
+            EntryType type;
+        };
+        std::vector<RenamePath> renamePaths;
+        auto normalized = [&](std::string_view name,
+                              bool allowRoot = false) -> Result<std::string> {
+            auto safe = secureArchivePath(name, readLimits.maxPathBytes, limits.maxDepth);
+            if (!safe)
+                return std::unexpected(safe.error());
+            if (safe->empty() && !allowRoot)
+                return std::unexpected(makeError(ArchiveErrorCode::UnsafePath,
+                                                 "Cannot rename the archive root", path));
+            auto key = pathToUtf8(*safe);
+            std::replace(key.begin(), key.end(), '\\', '/');
+            return key;
+        };
+        auto within = [](std::string_view key, std::string_view root) {
+            return key == root ||
+                   (key.size() > root.size() && key.starts_with(root) && key[root.size()] == '/');
+        };
+        if (rename) {
+            if (rename->selectedIndex.has_value() == rename->selectedDirectoryPath.has_value())
+                return std::unexpected(makeError(ArchiveErrorCode::UnsupportedOperation,
+                                                 "Rename requires exactly one selected item",
+                                                 path));
+            if (rename->newName.empty() || rename->newName == "." || rename->newName == ".." ||
+                rename->newName.find_first_of("/\\") != std::string::npos)
+                return std::unexpected(makeError(ArchiveErrorCode::UnsafePath,
+                                                 "Rename requires a single filename", path));
+            auto name = normalized(rename->newName);
+            if (!name)
+                return std::unexpected(name.error());
+            if (*name != rename->newName)
+                return std::unexpected(makeError(ArchiveErrorCode::UnsafePath,
+                                                 "Rename requires a canonical filename", path));
+            if (rename->selectedIndex)
+                renameSelection.selectedIndices = {*rename->selectedIndex};
+            else {
+                auto source = normalized(*rename->selectedDirectoryPath);
+                if (!source)
+                    return std::unexpected(source.error());
+                renameFrom = *source;
+                renameDirectory = true;
+                renameSelection.selectedDirectoryPaths = {renameFrom};
+            }
+            renameSelection.expectedSource = rename->expectedSource;
+            selection = &renameSelection;
+        }
         std::optional<detail::CompressionPathInfo> original;
         std::unique_ptr<detail::CompressionInputFile> sourceLock;
-        if (deletion) {
-            if (deletion->selectedIndices.empty() && deletion->selectedDirectoryPaths.empty())
+        if (selection) {
+            if (selection->selectedIndices.empty() && selection->selectedDirectoryPaths.empty())
                 return std::unexpected(makeError(ArchiveErrorCode::UnsupportedOperation,
                                                  "Deletion requires a nonempty selection", path));
-            if (deletion->selectedIndices.size() > readLimits.maxEntries ||
-                deletion->selectedDirectoryPaths.size() > readLimits.maxEntries)
+            if (selection->selectedIndices.size() > readLimits.maxEntries ||
+                selection->selectedDirectoryPaths.size() > readLimits.maxEntries)
                 return std::unexpected(makeError(ArchiveErrorCode::ResourceLimitExceeded,
                                                  "Deletion selection exceeds the limit", path));
-            auto budget = retain(deletion->selectedIndices.size() * 64ULL);
+            auto budget = retain(selection->selectedIndices.size() * 64ULL);
             if (!budget)
                 return budget;
-            indices.insert(deletion->selectedIndices.begin(), deletion->selectedIndices.end());
+            indices.insert(selection->selectedIndices.begin(), selection->selectedIndices.end());
             auto addDirectory = [&](std::string_view name) -> Result<void> {
                 auto safe = secureArchivePath(name, readLimits.maxPathBytes, limits.maxDepth);
                 if (!safe)
@@ -178,7 +231,7 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
                 directories.insert(std::move(key));
                 return {};
             };
-            for (const auto& name : deletion->selectedDirectoryPaths) {
+            for (const auto& name : selection->selectedDirectoryPaths) {
                 auto added = addDirectory(name);
                 if (!added)
                     return added;
@@ -187,14 +240,14 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
             if (!inspected)
                 return std::unexpected(inspected.error());
             original = *inspected;
-            if (deletion->expectedSource) {
-                const auto& expected = *deletion->expectedSource;
+            if (selection->expectedSource) {
+                const auto& expected = *selection->expectedSource;
                 if (original->identity.device != expected.device ||
                     original->identity.file != expected.file || original->size != expected.size ||
                     original->modified != expected.modified)
                     return std::unexpected(makeError(
                         ArchiveErrorCode::IoError,
-                        "Archive changed since indexing; reopen it before deleting", path));
+                        "Archive changed since indexing; reopen it before editing", path));
             }
             auto locked = detail::CompressionInputFile::open(path, *original);
             if (!locked)
@@ -221,12 +274,30 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
                     return std::unexpected(makeError(ArchiveErrorCode::ResourceLimitExceeded,
                                                      "Archive entry limit exceeded", path));
                 if (archive_entry_is_encrypted(entry) > 0)
-                    return std::unexpected(
-                        makeError(ArchiveErrorCode::UnsupportedOperation,
-                                  "Deleting from encrypted archives is not supported", path));
+                    return std::unexpected(makeError(ArchiveErrorCode::UnsupportedOperation,
+                                                     "Editing encrypted archives is not supported",
+                                                     path));
                 auto metadata = entryMetadata(entry, readLimits, path);
                 if (!metadata)
                     return std::unexpected(metadata.error());
+                if (rename) {
+                    if (metadata->type == EntryType::Symlink ||
+                        metadata->type == EntryType::Hardlink)
+                        return std::unexpected(makeError(
+                            ArchiveErrorCode::UnsupportedOperation,
+                            "Renaming archives with link dependencies is not supported", path));
+                    auto key = normalized(metadata->path, metadata->type == EntryType::Directory);
+                    if (!key)
+                        return std::unexpected(key.error());
+                    auto space = retain(key->size() + sizeof(RenamePath) + 64);
+                    if (!space)
+                        return space;
+                    if (indices.contains(count)) {
+                        renameFrom = *key;
+                        renameDirectory = metadata->type == EntryType::Directory;
+                    }
+                    renamePaths.push_back({std::move(*key), metadata->type});
+                }
                 if (indices.contains(count) && metadata->type == EntryType::Directory) {
                     auto added = addDirectory(metadata->path);
                     if (!added)
@@ -243,6 +314,51 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
             auto finished = finishSession(preflight, path, cancellation);
             if (!finished)
                 return finished;
+            if (rename) {
+                if (renameFrom.empty())
+                    return std::unexpected(makeError(ArchiveErrorCode::InvalidArchive,
+                                                     "Rename selection no longer exists", path));
+                const auto slash = renameFrom.rfind('/');
+                renameTo =
+                    (slash == std::string::npos ? std::string{} : renameFrom.substr(0, slash + 1)) +
+                    rename->newName;
+                auto safeTarget = normalized(renameTo);
+                if (!safeTarget)
+                    return std::unexpected(safeTarget.error());
+                if (renameFrom == renameTo)
+                    return std::unexpected(makeError(ArchiveErrorCode::UnsupportedOperation,
+                                                     "The new name is unchanged", path));
+                bool matched = false;
+                for (std::size_t i = 0; i < renamePaths.size(); ++i) {
+                    auto ready = checkpoint();
+                    if (!ready)
+                        return ready;
+                    const auto& item = renamePaths[i];
+                    if (renameDirectory && item.path == renameFrom &&
+                        item.type != EntryType::Directory)
+                        return std::unexpected(makeError(
+                            ArchiveErrorCode::UnsupportedOperation,
+                            "Directory name is also used by a file; rename is ambiguous", path));
+                    const bool selected =
+                        renameDirectory ? within(item.path, renameFrom) : indices.contains(i);
+                    if (selected) {
+                        matched = true;
+                        auto target = normalized(renameTo + item.path.substr(renameFrom.size()));
+                        if (!target)
+                            return std::unexpected(target.error());
+                    } else if (within(item.path, renameTo) ||
+                               (item.type != EntryType::Directory && within(renameTo, item.path))) {
+                        return std::unexpected(makeError(ArchiveErrorCode::OutputExists,
+                                                         "The new archive name already exists",
+                                                         path));
+                    }
+                }
+                if (!matched)
+                    return std::unexpected(makeError(ArchiveErrorCode::InvalidArchive,
+                                                     "Rename selection matched no entries", path));
+                // Release the bounded preflight paths before payload streaming.
+                std::vector<RenamePath>{}.swap(renamePaths);
+            }
         }
         ReadSession session;
         auto opened = startSession(session, path, cancellation, password, deadline);
@@ -277,7 +393,7 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
             const auto status = archive_read_next_header(session.handle.get(), &entry);
             if (status != ARCHIVE_OK && status != ARCHIVE_EOF)
                 return std::unexpected(sessionError(session, status, path, cancellation));
-            if (deletion && !writer) {
+            if (selection && !writer) {
                 writer.reset(archive_write_new());
                 if (!writer)
                     return std::unexpected(makeError(ArchiveErrorCode::ResourceLimitExceeded,
@@ -285,7 +401,7 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
                 if (configureRewrite(session.handle.get(), writer.get()) != ARCHIVE_OK)
                     return std::unexpected(makeError(
                         ArchiveErrorCode::UnsupportedOperation,
-                        "Deletion supports unencrypted ZIP, 7z and TAR with supported filters",
+                        "Editing supports unencrypted ZIP, 7z and TAR with supported filters",
                         path));
                 auto staged = detail::AtomicArchiveOutput::open(path, true);
                 if (!staged)
@@ -312,7 +428,7 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
                                                  "Archive entry exceeds the byte limit", path));
             progress.currentFile = metadata->path;
             bool omit = false;
-            if (deletion) {
+            if (selection) {
                 if (archive_entry_is_encrypted(entry) > 0)
                     return std::unexpected(makeError(ArchiveErrorCode::UnsupportedOperation,
                                                      "Encrypted archive rewriting is not supported",
@@ -323,16 +439,32 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
                     return std::unexpected(safe.error());
                 auto key = pathToUtf8(*safe);
                 std::replace(key.begin(), key.end(), '\\', '/');
-                omit = indices.contains(progress.processedEntries);
-                for (;;) {
-                    if (directories.contains(key)) {
-                        omit = true;
-                        break;
+                std::string outputPath = metadata->path;
+                if (rename) {
+                    if (metadata->type == EntryType::Symlink ||
+                        metadata->type == EntryType::Hardlink)
+                        return std::unexpected(makeError(
+                            ArchiveErrorCode::UnsupportedOperation,
+                            "Renaming archives with link dependencies is not supported", path));
+                    if (renameDirectory ? within(key, renameFrom)
+                                        : indices.contains(progress.processedEntries)) {
+                        outputPath = renameTo + key.substr(renameFrom.size());
+                        if (metadata->type == EntryType::Directory)
+                            outputPath += '/';
+                        ++removed; // Number of edited entries, also used to reject unmatched edits.
                     }
-                    const auto slash = key.rfind('/');
-                    if (slash == std::string::npos)
-                        break;
-                    key.resize(slash);
+                } else {
+                    omit = indices.contains(progress.processedEntries);
+                    for (;;) {
+                        if (directories.contains(key)) {
+                            omit = true;
+                            break;
+                        }
+                        const auto slash = key.rfind('/');
+                        if (slash == std::string::npos)
+                            break;
+                        key.resize(slash);
+                    }
                 }
                 if (!omit && metadata->type == EntryType::Hardlink)
                     return std::unexpected(makeError(
@@ -343,11 +475,12 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
                     if (!copy)
                         return std::unexpected(makeError(ArchiveErrorCode::ResourceLimitExceeded,
                                                          "Could not copy archive metadata", path));
+                    archive_entry_set_pathname_utf8(copy.get(), outputPath.c_str());
 #ifdef _WIN32
                     // As in archive creation, provide WCS directly. An entry
                     // cloned from ZIP can contain UTF-8 only; the writer would
                     // otherwise try to convert emoji through the ANSI code page.
-                    const auto wide = pathFromUtf8(metadata->path).native();
+                    const auto wide = pathFromUtf8(outputPath).native();
                     archive_entry_copy_pathname_w(copy.get(), wide.c_str());
                     if (const auto* target = archive_entry_symlink_utf8(entry)) {
                         const auto link = pathFromUtf8(target).native();
@@ -415,11 +548,11 @@ Result<void> processArchive(const std::filesystem::path& path, ArchiveReadLimits
         auto reported = report();
         if (!reported)
             return reported;
-        if (!deletion)
+        if (!selection)
             return {};
         if (!removed)
             return std::unexpected(makeError(ArchiveErrorCode::InvalidArchive,
-                                             "Deletion selection matched no entries", path));
+                                             "Edit selection matched no entries", path));
         if (archive_write_close(writer.get()) != ARCHIVE_OK)
             return std::unexpected(writeError());
         if (archive_write_free(writer.release()) != ARCHIVE_OK)

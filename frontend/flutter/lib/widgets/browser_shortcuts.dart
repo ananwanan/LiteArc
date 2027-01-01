@@ -14,6 +14,7 @@ class BrowserShortcuts extends StatelessWidget {
     required this.create,
     required this.extract,
     required this.delete,
+    required this.rename,
     required this.child,
   });
   final BrowserController controller;
@@ -22,6 +23,7 @@ class BrowserShortcuts extends StatelessWidget {
   final Future<void> Function() create;
   final Future<void> Function(bool) extract;
   final Future<void> Function() delete;
+  final Future<void> Function() rename;
   final Widget child;
   @override
   Widget build(BuildContext context) {
@@ -70,6 +72,8 @@ class BrowserShortcuts extends StatelessWidget {
           unawaited(c.testArchive());
         } else if (key == LogicalKeyboardKey.delete && c.canDeleteSelected) {
           unawaited(delete());
+        } else if (key == LogicalKeyboardKey.f2 && c.canRenameSelected) {
+          unawaited(rename());
         } else if (primary && key == LogicalKeyboardKey.keyA) {
           c.selectAll();
         } else if (primary && key == LogicalKeyboardKey.keyF && !c.isHome) {

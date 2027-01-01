@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../controllers/browser_controller.dart';
 import '../controllers/desktop_controller.dart';
 import '../l10n/app_localizations.dart';
-import 'build_details.dart';
+import 'archive_information.dart';
 import 'desktop_command_strip.dart';
 import 'desktop_transfer.dart';
 
@@ -133,7 +133,7 @@ class BrowserOperationBar extends StatelessWidget {
                 l.information,
                 Icons.info_outline,
                 const Color(0xff5b9bd5),
-                () => showBuildDetails(context),
+                archiveReady ? () => showArchiveInformation(context, c) : null,
               ),
               command(
                 l.repairArchive,

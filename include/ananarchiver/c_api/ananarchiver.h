@@ -70,6 +70,7 @@ typedef uint32_t aa_status;
 #define AA_TASK_BROWSE 4u
 #define AA_TASK_TEST 5u
 #define AA_TASK_DELETE 6u
+#define AA_TASK_RENAME 7u
 #define AA_TASK_PENDING 1u
 #define AA_TASK_RUNNING 2u
 #define AA_TASK_CANCELLING 3u
@@ -115,6 +116,7 @@ typedef uint32_t aa_status;
 #define AA_FEATURE_ASYNC_CLEANUP 16u
 #define AA_FEATURE_BROWSER 32u
 #define AA_FEATURE_TEST_DELETE 1024u
+#define AA_FEATURE_RENAME 2048u
 #define AA_HAS_TOTAL_BYTES 1u
 #define AA_HAS_TOTAL_ENTRIES 2u
 #define AA_HAS_ETA 4u
@@ -122,6 +124,7 @@ typedef uint32_t aa_status;
 #define AA_ARCHIVE_ENCRYPTED 16u
 #define AA_HAS_CONFLICT 32u
 #define AA_ARCHIVE_CAN_DELETE 64u
+#define AA_ARCHIVE_CAN_RENAME 128u
 #define AA_SIZE_KNOWN 1u
 #define AA_COMPRESSED_SIZE_KNOWN 2u
 #define AA_MODIFIED_KNOWN 4u
@@ -280,6 +283,14 @@ AA_API aa_status AA_CALL aa_archive_test(aa_engine* engine, const aa_open_reques
 AA_API aa_status AA_CALL aa_browser_delete(aa_engine* engine, aa_archive_id archive,
                                           aa_query_id query, aa_selection_id selection,
                                           aa_task_id* task, const aa_error** error) AA_NOEXCEPT;
+/* Rename exactly one selected file or directory, including implicit directories.
+ * new_name is one UTF-8 basename, without separators. Name collisions, encrypted
+ * archives and link dependencies are rejected. Completion (also failure/cancel)
+ * invalidates the old browser generation, just like deletion. */
+AA_API aa_status AA_CALL aa_browser_rename(aa_engine* engine, aa_archive_id archive,
+                                          aa_query_id query, aa_selection_id selection,
+                                          aa_string new_name, aa_task_id* task,
+                                          const aa_error** error) AA_NOEXCEPT;
 typedef struct aa_browser_query_request {
     uint32_t struct_size;
     int32_t sort_column; /* -1 archive order, 0 name, 1 size, 2 type, 3 date */
@@ -339,7 +350,22 @@ typedef struct aa_browser_result {
     uint64_t total_rows;
     uint64_t transfer_bytes; /* row allowance plus UTF-8 bytes <= max_bytes */
     const aa_browser_row* rows;
+    /* Optional ABI v1 tail: inspect struct_size before reading. Present only
+     * on successful archive open; counts/sizes cover the entire archive.
+     * Folder count includes implicit directories; file_count counts regular
+     * file records, including duplicate names. Unpacked bytes sum regular
+     * file sizes; unknown sizes or overflow clear AA_INFO_HAS_UNPACKED_BYTES. */
+    uint32_t info_flags;
+    uint32_t info_reserved;
+    aa_string format_name;
+    uint64_t archive_bytes;
+    uint64_t unpacked_bytes;
+    uint64_t file_count;
 } aa_browser_result;
+#define AA_INFO_HAS_ARCHIVE 1u
+#define AA_INFO_HAS_ARCHIVE_BYTES 2u
+#define AA_INFO_HAS_UNPACKED_BYTES 4u
+#define AA_INFO_ENCRYPTED 8u
 /* Open performs content detection + complete native indexing, without F1's
  * metadata stream. On failure/cancel there is no usable partial index. Input
  * uses aa_open_request with probe_only == 0. Results arrive on the task.

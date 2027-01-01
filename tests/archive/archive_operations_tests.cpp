@@ -111,6 +111,11 @@ void corruptPayload() {
     request.selectedIndices = {0};
     check(!reader->remove(request), "deleted corrupt payload bypassed validation");
     check(bytes(path) == data, "failed rewrite changed original");
+    RenameRequest rename;
+    rename.selectedIndex = 1;
+    rename.newName = "renamed";
+    check(!reader->rename(rename) && bytes(path) == data,
+          "rename bypassed corrupt retained payload or changed original");
 }
 void passwordsAndReadOnly() {
     TemporaryDirectory temp;
@@ -186,6 +191,174 @@ void unicodeAndSparse() {
     succeeded(reader->open(sparse), "sparse open");
     succeeded(reader->test(), "sparse integrity");
 }
+
+void renameRoundTrip(FixtureFormat format) {
+    TemporaryDirectory temp;
+    const auto path = temp.path / "rename.bin";
+    createFixture(path, format,
+                  {{"dir/sub/child", "child"},
+                   {"dir2/keep", "keep"},
+                   {"duplicate", "first"},
+                   {"duplicate", "second"},
+                   {"empty/", "", EntryType::Directory}});
+    auto reader = makeLibArchiveReader();
+    auto info = reader->open(path);
+    succeeded(info, "rename open");
+    check(info->canRename, "rename capability absent");
+    RenameRequest request;
+    // ZIP and TAR preserve duplicate ordinals. 7z may reorder its header table,
+    // so obtain the actual original ordinal with the distinctive payload size.
+    auto before = entries(*reader);
+    for (const auto& row : before)
+        if (row.path == "duplicate" && row.size == 6)
+            request.selectedIndex = row.index;
+    check(request.selectedIndex.has_value(), "missing duplicate fixture");
+    request.newName = "文件🐈.txt";
+    succeeded(reader->rename(request), "rename only selected duplicate");
+    succeeded(reader->open(path), "reopen duplicate rename");
+    auto rows = entries(*reader);
+    bool original = false, renamed = false;
+    for (const auto& row : rows) {
+        original |= row.path == "duplicate" && row.size == 5;
+        renamed |= row.path == request.newName && row.size == 6;
+    }
+    check(original && renamed && rows.size() == before.size(), "duplicate identity was lost");
+    request.selectedIndex.reset();
+    request.selectedDirectoryPath = "dir";
+    request.newName = "目录🐄";
+    succeeded(reader->rename(request), "rename implicit directory subtree");
+    succeeded(reader->open(path), "reopen subtree rename");
+    request.selectedDirectoryPath = "empty";
+    request.newName = "EMPTY";
+    succeeded(reader->rename(request), "case-only rename empty folder");
+    auto after = reader->open(path);
+    succeeded(after, "reopen empty folder rename");
+    check(after->format == info->format, "rename changed container");
+    succeeded(reader->test(), "renamed archive integrity");
+    ExtractionRequest extract;
+    extract.destination = temp.path / "output";
+    succeeded(reader->extract(extract), "extract renamed archive");
+    check(bytes(extract.destination / pathFromUtf8("目录🐄/sub/child")) == "child" &&
+              bytes(extract.destination / "dir2/keep") == "keep" &&
+              bytes(extract.destination / pathFromUtf8("文件🐈.txt")) == "second" &&
+              std::filesystem::is_directory(extract.destination / "EMPTY"),
+          "renamed payload, directory boundary or empty folder changed");
+}
+
+void renameFailurePreservesOriginal() {
+    TemporaryDirectory temp;
+    const auto path = temp.path / "rename.zip";
+    createFixture(
+        path, FixtureFormat::Zip,
+        {{"dir/child", std::string(512 * 1024, 'x')}, {"dir2/keep", "keep"}, {"file", "file"}});
+    auto reader = makeLibArchiveReader();
+    succeeded(reader->open(path), "rename rejection open");
+    const auto original = bytes(path);
+    RenameRequest request;
+    request.selectedDirectoryPath = "dir";
+    request.newName = "dir2";
+    auto rejected = reader->rename(request);
+    check(!rejected && rejected.error().code == ArchiveErrorCode::OutputExists &&
+              bytes(path) == original,
+          "implicit directory collision overwrote source");
+    request.newName = "file";
+    rejected = reader->rename(request);
+    check(!rejected && rejected.error().code == ArchiveErrorCode::OutputExists &&
+              bytes(path) == original,
+          "file-directory collision overwrote source");
+    for (const auto* invalid : {"", ".", "..", "../escape", "a/b", "a\\b", "C:", "NUL", "tail."}) {
+        request.newName = invalid;
+        rejected = reader->rename(request);
+        check(!rejected && bytes(path) == original, "unsafe filename accepted");
+    }
+    request.newName = "safe";
+    auto cancelled =
+        reader->rename(request, [](const auto& p) { return p.processedBytes < 128 * 1024; });
+    check(!cancelled && cancelled.error().code == ArchiveErrorCode::Cancelled &&
+              bytes(path) == original,
+          "cancelled rename changed original");
+    request.limits.maxTotalBytes = 128 * 1024;
+    auto limited = reader->rename(request);
+    check(!limited && limited.error().code == ArchiveErrorCode::ResourceLimitExceeded &&
+              bytes(path) == original,
+          "rename exceeded resource budget");
+    check(std::distance(std::filesystem::directory_iterator(temp.path), {}) == 1,
+          "rename leaked temporary output");
+    request = {};
+    request.selectedIndex = 2;
+    request.newName = "dir2";
+    rejected = reader->rename(request);
+    check(!rejected && rejected.error().code == ArchiveErrorCode::OutputExists &&
+              bytes(path) == original,
+          "file replaced implicit directory");
+    request.selectedIndex = 99;
+    request.newName = "safe";
+    check(!reader->rename(request) && bytes(path) == original, "unknown ordinal renamed archive");
+}
+
+void renameDirectoriesAndUnsupported() {
+    TemporaryDirectory temp;
+    const auto path = temp.path / "rename.tar";
+    auto reader = makeLibArchiveReader();
+    createFixture(
+        path, FixtureFormat::Tar,
+        {{"dir/child", "child"}, {"dir/", "", EntryType::Directory}, {"dir2/keep", "keep"}});
+    succeeded(reader->open(path), "open late directory header");
+    RenameRequest request;
+    request.selectedIndex = 1;
+    request.newName = "DIR";
+    succeeded(reader->rename(request), "rename children before selected directory header");
+    succeeded(reader->open(path), "reopen case-only directory rename");
+    auto rows = entries(*reader);
+    check(rows[0].path == "DIR/child" && rows[1].path == "DIR/" && rows[2].path == "dir2/keep",
+          "directory ordinal rename lost descendants or boundary");
+    createFixture(path, FixtureFormat::Tar,
+                  {{"./", "", EntryType::Directory}, {"./file", "payload"}});
+    succeeded(reader->open(path), "open archive with root directory header");
+    request.selectedIndex = 1;
+    request.newName = "new";
+    succeeded(reader->rename(request), "rename alongside conventional root directory header");
+    succeeded(reader->open(path), "reopen root directory header archive");
+    rows = entries(*reader);
+    check(rows.size() == 2 && rows[0].path == "./" && rows[1].path == "new",
+          "rename changed root directory header");
+    createFixture(path, FixtureFormat::Tar, {{"dir", "file"}, {"dir/child", "child"}});
+    succeeded(reader->open(path), "open ambiguous directory archive");
+    auto ambiguousOriginal = bytes(path);
+    request.selectedIndex.reset();
+    request.selectedDirectoryPath = "dir";
+    request.newName = "new";
+    auto ambiguous = reader->rename(request);
+    check(!ambiguous && ambiguous.error().code == ArchiveErrorCode::UnsupportedOperation &&
+              bytes(path) == ambiguousOriginal,
+          "directory rename also renamed same-path regular file");
+    request.selectedDirectoryPath.reset();
+    for (const auto type : {EntryType::Symlink, EntryType::Hardlink}) {
+        createFixture(path, FixtureFormat::Tar,
+                      {{"target", "payload"}, {"link", "", type, "target"}});
+        succeeded(reader->open(path), "open link archive");
+        auto original = bytes(path);
+        request.selectedIndex = 0;
+        request.newName = "renamed";
+        auto result = reader->rename(request);
+        check(!result && result.error().code == ArchiveErrorCode::UnsupportedOperation &&
+                  bytes(path) == original,
+              "rename silently broke link dependency");
+    }
+    createFixture(path, FixtureFormat::Zip, {{"secret", "secret"}}, true);
+    succeeded(reader->open(path, "test-only-passphrase"), "encrypted rename open");
+    auto original = bytes(path);
+    check(!reader->rename(request) && bytes(path) == original, "rename removed encryption");
+    createFixture(path, FixtureFormat::Gzip, {{"raw", "payload"}});
+    succeeded(reader->open(path), "raw rename open");
+    original = bytes(path);
+    check(!reader->rename(request) && bytes(path) == original, "rename converted read-only format");
+    createFixture(path, FixtureFormat::Tar, {{"../escape", "bad"}, {"safe", "good"}});
+    succeeded(reader->open(path), "unsafe source rename open");
+    original = bytes(path);
+    request.selectedIndex = 1;
+    check(!reader->rename(request) && bytes(path) == original, "rename retained unsafe pathname");
+}
 } // namespace
 int main() {
     initializeFixtureLocale();
@@ -199,5 +372,13 @@ int main() {
     tests.run("password testing and read-only archives", passwordsAndReadOnly);
     tests.run("directory header ordering, boundaries and unsafe paths", directoriesAndUnsafePaths);
     tests.run("Unicode rewrite content and sparse integrity", unicodeAndSparse);
+    for (auto format :
+         {FixtureFormat::Zip, FixtureFormat::SevenZip, FixtureFormat::Tar, FixtureFormat::TarGzip})
+        tests.run("rename round trip " + std::to_string(static_cast<int>(format)),
+                  [=] { renameRoundTrip(format); });
+    tests.run("rename conflicts, invalid names, cancellation and rollback",
+              renameFailurePreservesOriginal);
+    tests.run("rename explicit directories and unsupported dependencies",
+              renameDirectoriesAndUnsupported);
     return tests.finish();
 }

@@ -61,7 +61,7 @@
       }
     }
   },
-  "operation": "{value, select, open{打开压缩包} query{加载目录} page{加载文件} folders{加载文件夹} selection{选择文件} extractAll{解压全部} extractSelected{解压选中} compress{创建压缩包} export{准备文件} probe{识别文件类型} directory{加载本地目录} directoryPage{加载本地文件} test{测试压缩包} delete{删除归档条目} other{文件任务}}",
+  "operation": "{value, select, open{打开压缩包} query{加载目录} page{加载文件} folders{加载文件夹} selection{选择文件} extractAll{解压全部} extractSelected{解压选中} compress{创建压缩包} export{准备文件} probe{识别文件类型} directory{加载本地目录} directoryPage{加载本地文件} test{测试压缩包} delete{删除归档条目} rename{重命名条目} other{文件任务}}",
   "@operation": {
     "placeholders": {
       "value": {
@@ -164,5 +164,23 @@
         "type": "int"
       }
     }
-  }
+  },
+  "renameNewName": "新名称",
+  "renameHint": "此操作将重写压缩包。重命名文件夹会同时更新其中所有条目的路径。",
+  "renameInvalidName": "请输入单个名称，不得含路径分隔符、控制字符，也不能为“.”或“..”。",
+  "archiveInfoTitle": "压缩包信息",
+  "archiveInfoPath": "压缩包路径",
+  "archiveInfoFormat": "检测到的格式",
+  "archiveInfoArchiveSize": "压缩包大小",
+  "archiveInfoUnpackedSize": "普通文件总大小",
+  "archiveInfoEntryCount": "归档条目数",
+  "archiveInfoFileCount": "普通文件条目数",
+  "archiveInfoFolderCount": "文件夹数（含隐式文件夹）",
+  "archiveInfoEncrypted": "包含加密条目",
+  "archiveInfoEditing": "归档编辑",
+  "archiveInfoEditable": "支持",
+  "archiveInfoReadOnly": "不可用",
+  "archiveInfoYes": "是",
+  "archiveInfoNo": "否",
+  "archiveInfoSnapshot": "信息来自打开时读取的完整归档元数据，同名条目分别计数。读取元数据不代表文件完整性校验通过。"
 }

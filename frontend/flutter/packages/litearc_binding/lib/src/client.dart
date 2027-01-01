@@ -210,6 +210,7 @@ class _Worker {
         'extractSelected',
         'test',
         'delete',
+        'rename',
         'compress',
         'export',
       }.contains(op)) {

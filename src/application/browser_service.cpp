@@ -4,6 +4,7 @@
 #include <ananarchiver/libarchive_reader.h>
 #include <ananarchiver/password.h>
 #include <array>
+#include <limits>
 #include <utility>
 
 namespace ananarchiver::application {
@@ -150,6 +151,8 @@ Result<BrowserSubmission> BrowserService::open(const std::filesystem::path& path
             std::vector<ArchiveEntry> batch;
             batch.reserve(512);
             std::size_t count = 0, bytes = 0;
+            std::uint64_t fileCount = 0, unpackedBytes = 0;
+            bool unpackedKnown = true;
             std::optional<ArchiveError> failure;
             auto enumerated = reader->enumerate(
                 [&](const ArchiveEntry& entry) {
@@ -165,6 +168,17 @@ Result<BrowserSubmission> BrowserService::open(const std::filesystem::path& path
                         return false;
                     }
                     bytes += cost;
+                    info->encrypted = info->encrypted || entry.encrypted;
+                    if (entry.type == EntryType::Symlink || entry.type == EntryType::Hardlink)
+                        info->canRename = false;
+                    if (entry.type == EntryType::RegularFile) {
+                        ++fileCount;
+                        if (!entry.sizeKnown ||
+                            entry.size > std::numeric_limits<std::uint64_t>::max() - unpackedBytes)
+                            unpackedKnown = false;
+                        else if (unpackedKnown)
+                            unpackedBytes += entry.size;
+                    }
                     batch.push_back(entry);
                     batch.back().index = count++;
                     if (batch.size() == 512) {
@@ -192,6 +206,13 @@ Result<BrowserSubmission> BrowserService::open(const std::filesystem::path& path
             result->entryCount = (*index)->count();
             result->folderCount = (*index)->hierarchy().folders.size() - 1;
             result->indexBytes = (*index)->accountedBytes();
+            info->canDelete = info->canDelete && !info->encrypted;
+            info->canRename = info->canRename && !info->encrypted;
+            result->archiveInfo = *info;
+            result->fileCount = fileCount;
+            if (source) result->archiveBytes = source->size;
+            if (unpackedKnown) result->unpackedBytes = unpackedBytes;
+            context.setArchiveInfo(*info);
             {
                 std::lock_guard guard(control->mutex_);
                 if (control->current_ != state || stop.source.stop_requested())
@@ -393,6 +414,17 @@ Result<TaskId> BrowserService::extract(std::uint64_t archive, std::uint64_t quer
 
 Result<TaskId> BrowserService::remove(std::uint64_t archive, std::uint64_t query,
                                       std::uint64_t selection) {
+    return rewrite(archive, query, selection, std::nullopt);
+}
+
+Result<TaskId> BrowserService::rename(std::uint64_t archive, std::uint64_t query,
+                                      std::uint64_t selection, std::string newName) {
+    return rewrite(archive, query, selection, std::move(newName));
+}
+
+Result<TaskId> BrowserService::rewrite(std::uint64_t archive, std::uint64_t query,
+                                       std::uint64_t selection,
+                                       std::optional<std::string> newName) {
     auto control = control_;
     std::lock_guard lock(control->mutex_);
     auto state = control->current_;
@@ -403,9 +435,13 @@ Result<TaskId> BrowserService::remove(std::uint64_t archive, std::uint64_t query
         state->view->taskStop.stop_requested() || state->view->selectionStop.stop_requested())
         return std::unexpected(stale());
     auto selected = state->view->selection;
+    if (newName && selected->indices.size() + selected->directories.size() != 1)
+        return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
+                                            "Rename requires exactly one selected item", {}, state->path});
     auto task = tasks_.start(
-        TaskType::DeleteEntries,
-        [control, state, selected, factory = factory_](TaskContext& context) -> Result<void> {
+        newName ? TaskType::RenameEntry : TaskType::DeleteEntries,
+        [control, state, selected, newName = std::move(newName),
+         factory = factory_](TaskContext& context) -> Result<void> {
             struct Completion {
                 std::shared_ptr<Control> control;
                 std::shared_ptr<State> state;
@@ -426,7 +462,7 @@ Result<TaskId> BrowserService::remove(std::uint64_t archive, std::uint64_t query
                 current->modified != state->source->modified)
                 return std::unexpected(
                     ArchiveError{ArchiveErrorCode::IoError,
-                                 "Archive changed since indexing; reopen it before deleting",
+                                 "Archive changed since indexing; reopen it before editing",
                                  {},
                                  state->path});
             auto reader = factory();
@@ -436,25 +472,32 @@ Result<TaskId> BrowserService::remove(std::uint64_t archive, std::uint64_t query
             auto info = reader->open(state->path, stop.source.get_token());
             if (!info)
                 return std::unexpected(info.error());
-            if (!info->canDelete)
+            if (newName ? !info->canRename : !info->canDelete)
                 return std::unexpected(ArchiveError{ArchiveErrorCode::UnsupportedOperation,
-                                                    "This archive does not support deletion",
+                                                    "This archive does not support editing",
                                                     {},
                                                     state->path});
             context.setArchiveInfo(*info);
+            const auto source = ArchiveSourceVersion{
+                state->source->identity.device, state->source->identity.file,
+                state->source->size, state->source->modified};
+            const auto progress = [&](const ExtractionProgress& value) {
+                context.report(value);
+                return !stop.source.stop_requested();
+            };
+            if (newName) {
+                RenameRequest request;
+                request.newName = *newName;
+                if (!selected->indices.empty()) request.selectedIndex = selected->indices.front();
+                else request.selectedDirectoryPath = selected->directories.front();
+                request.expectedSource = source;
+                return reader->rename(request, progress, stop.source.get_token());
+            }
             DeleteRequest request;
             request.selectedIndices = selected->indices;
             request.selectedDirectoryPaths = selected->directories;
-            request.expectedSource =
-                ArchiveSourceVersion{state->source->identity.device, state->source->identity.file,
-                                     state->source->size, state->source->modified};
-            return reader->remove(
-                request,
-                [&](const ExtractionProgress& progress) {
-                    context.report(progress);
-                    return !stop.source.stop_requested();
-                },
-                stop.source.get_token());
+            request.expectedSource = source;
+            return reader->remove(request, progress, stop.source.get_token());
         });
     if (task)
         state->deleting = true;

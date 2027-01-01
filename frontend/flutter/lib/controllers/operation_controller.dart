@@ -96,7 +96,11 @@ class OperationController extends ChangeNotifier {
             error = e;
             break;
           }
-          if (op == 'delete' || (e.code != 8 && e.code != 9)) rethrow;
+          if (op == 'delete' ||
+              op == 'rename' ||
+              (e.code != 8 && e.code != 9)) {
+            rethrow;
+          }
           String? password = await requestPassword(e);
           if (password == null || _disposed || token != _generation) {
             password = null;

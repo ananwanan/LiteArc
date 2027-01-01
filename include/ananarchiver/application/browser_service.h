@@ -20,6 +20,10 @@ struct BrowserTaskResult {
     std::uint64_t entryCount{};
     std::uint64_t folderCount{};
     std::uint64_t indexBytes{};
+    std::optional<ArchiveInfo> archiveInfo;
+    std::optional<std::uint64_t> archiveBytes;
+    std::optional<std::uint64_t> unpackedBytes;
+    std::uint64_t fileCount{}; // Regular file entries, including duplicate names.
     MetadataPage page;
 };
 
@@ -43,12 +47,16 @@ class BrowserService {
     Result<TaskId> extract(std::uint64_t archive, std::uint64_t query, std::uint64_t selection,
                            ExtractionRequest request, TempFileManager* exports = nullptr);
     Result<TaskId> remove(std::uint64_t archive, std::uint64_t query, std::uint64_t selection);
+    Result<TaskId> rename(std::uint64_t archive, std::uint64_t query, std::uint64_t selection,
+                          std::string newName);
     bool close(std::uint64_t archive);
     bool contains(std::uint64_t archive) const;
     bool valid(std::uint64_t archive, std::uint64_t query = 0, std::uint64_t selection = 0) const;
     void reclaim();
 
   private:
+    Result<TaskId> rewrite(std::uint64_t archive, std::uint64_t query, std::uint64_t selection,
+                           std::optional<std::string> newName);
     struct State;
     struct View;
     TaskManager& tasks_;

@@ -33,7 +33,12 @@ void main() {
       find.widgetWithText(MenuItemButton, 'Delete'),
     );
     expect(delete.onPressed, isNull);
-    expect(find.text('Not implemented'), findsWidgets);
+    expect(
+      tester
+          .widget<MenuItemButton>(find.widgetWithText(MenuItemButton, 'Rename'))
+          .onPressed,
+      isNull,
+    );
     expect(
       tester
           .widget<MenuItemButton>(

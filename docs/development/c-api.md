@@ -20,6 +20,26 @@ every completed deletion attempt invalidates it. Reopen after success, failure o
 cancellation before querying/selecting again. Existing struct layouts and ABI v1
 remain unchanged. See [tested scope and limits](../validation/2027-01-01-test-delete.md).
 
+`AA_FEATURE_RENAME` adds `aa_browser_rename` and `AA_TASK_RENAME`.
+Supply a ready archive/query/selection triple selecting exactly one file or
+directory and a length-delimited UTF-8 basename. `AA_ARCHIVE_CAN_RENAME` advertises
+format support; the worker still validates the complete archive, source identity,
+name, collisions and link restrictions. Directory selection covers its descendants,
+including implicit directories; file selection retains its original archive ordinal.
+The same generation invalidation, atomic replacement, cancellation and error rules
+as deletion apply. Reopen and rebuild the view after every submitted editing task.
+
+Successful browser opens append archive information to `aa_browser_result`:
+`info_flags`, `format_name`, `archive_bytes`, `unpacked_bytes` and `file_count`.
+ABI v1's existing prefix is unchanged. Check `struct_size` before accessing this
+optional tail and check the corresponding `AA_INFO_*` validity flags before using
+sizes. Counts cover the entire archive: regular file records include duplicate
+names; `folder_count` includes implicit folders and excludes the archive root.
+Unpacked bytes sum regular file sizes and remain unknown if any size is unknown
+or the sum overflows. Metadata is aggregated during native indexing, without
+another full scan or copying the index into Dart. See
+[rename and information validation](../validation/2027-01-01-rename-info.md).
+
 ## Build and validation
 
 The existing Core presets build the library by default, without a GUI SDK:

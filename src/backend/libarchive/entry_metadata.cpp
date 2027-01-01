@@ -91,6 +91,7 @@ Result<ArchiveEntry> entryMetadata(archive_entry* entry, ArchiveReadLimits limit
     }
     ArchiveEntry result;
     result.path = std::move(*name);
+    result.encrypted = archive_entry_is_encrypted(entry) > 0;
     const auto size = archive_entry_size(entry);
     result.sizeKnown = archive_entry_size_is_set(entry) != 0;
     if (result.sizeKnown && size < 0) {

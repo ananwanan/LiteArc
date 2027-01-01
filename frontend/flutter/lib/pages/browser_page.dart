@@ -26,6 +26,7 @@ import '../widgets/browser_home.dart';
 import '../widgets/browser_notices.dart';
 import '../widgets/browser_dialogs.dart';
 import '../widgets/browser_shortcuts.dart';
+import '../widgets/rename_entry_dialog.dart';
 
 import 'package:path/path.dart' as path;
 
@@ -212,6 +213,28 @@ class _BrowserPageViewState extends State<BrowserPageView> {
     await c.deleteSelected();
   }
 
+  Future<void> rename() async {
+    final c = widget.controller;
+    if (!c.canRenameSelected) return;
+    final generation = c.generation;
+    final selection = c.selectionHandle;
+    final row = c.selectedRow!;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          RenameEntryDialog(name: row.name, folder: row.folder),
+    );
+    if (!mounted || name == null) return;
+    if (generation != c.generation || selection != c.selectionHandle) {
+      c.operations.reportFailure(
+        const BrowserFailure(9, 5, 'Selection changed before renaming'),
+        operation: 'rename',
+      );
+      return;
+    }
+    await c.renameSelected(name);
+  }
+
   Future<void> drop(List<String> paths) async {
     if (paths.isEmpty || dropping || widget.controller.operations.busy) return;
     setState(() => dropping = true);
@@ -277,6 +300,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
       create: create,
       extract: extract,
       delete: delete,
+      rename: rename,
       child: Listener(
         onPointerDown: (event) {
           if (ModalRoute.of(context)?.isCurrent != true) return;
@@ -311,6 +335,7 @@ class _BrowserPageViewState extends State<BrowserPageView> {
                     children: [
                       BrowserMenu(
                         delete: delete,
+                        rename: rename,
                         controller: c,
                         hasExports: export != null,
                         settings: widget.settings,

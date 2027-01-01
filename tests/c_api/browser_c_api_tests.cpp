@@ -116,6 +116,40 @@ void extract(aa_engine* engine, Browser browser, aa_selection_id selection,
     check(state->state == AA_TASK_SUCCEEDED, "native selected extraction failed");
     release(engine, task);
 }
+void archiveInformation() {
+    TemporaryDirectory temp;
+    auto file = temp.path / "metadata.bin";
+    for (const bool encrypted : {false, true}) {
+        createFixture(file, FixtureFormat::Zip,
+                      {{"implicit/sub/one.txt", "12345"},
+                       {"implicit/sub/one.txt", "123"},
+                       {"empty/", {}, EntryType::Directory}}, encrypted);
+        Engine engine;
+        const auto path = pathToUtf8(file);
+        aa_open_request request{sizeof(request), 0, input(path), {}};
+        aa_archive_id archive{};
+        aa_task_id task{};
+        check(aa_browser_open(engine.handle, &request, &archive, &task, nullptr) == AA_OK,
+              "submit archive information");
+        auto info = result(engine.handle, task);
+        check(info->struct_size >= sizeof(aa_browser_result) &&
+                  (info->info_flags & AA_INFO_HAS_ARCHIVE) != 0,
+              "missing optional archive information tail");
+        check(text(info->format_name).find("ZIP") != std::string::npos,
+              "archive format must be content detected");
+        check(info->entry_count == 3 && info->file_count == 2 && info->folder_count == 3,
+              "archive counts must include duplicate files and implicit/empty folders");
+        check((info->info_flags & AA_INFO_HAS_ARCHIVE_BYTES) != 0 &&
+                  info->archive_bytes == std::filesystem::file_size(file) &&
+                  (info->info_flags & AA_INFO_HAS_UNPACKED_BYTES) != 0 && info->unpacked_bytes == 8,
+              "archive sizes differ from source/metadata");
+        check(((info->info_flags & AA_INFO_ENCRYPTED) != 0) == encrypted,
+              "archive information encryption detection");
+        release(engine.handle, task);
+        check(aa_browser_close(engine.handle, archive) == AA_OK, "close archive information source");
+        check(!text(info->format_name).empty(), "archive information ownership after task/close");
+    }
+}
 void behavior() {
     TemporaryDirectory temp;
     auto file = temp.path / "browser.bin";
@@ -566,11 +600,79 @@ void testAndDelete() {
     check(aa_archive_test(engine.handle, &request, &task, nullptr) == AA_INVALID_ARGUMENT && task == 0,
           "test accepted probe-only request");
 }
+
+void renameEntries() {
+    TemporaryDirectory temp;
+    const auto file = temp.path / "rename.zip";
+    createFixture(file, FixtureFormat::Zip, {{"dir/child", "child"}, {"dir2/keep", "keep"},
+        {"duplicate", "first"}, {"duplicate", "second"}, {"empty/", "", EntryType::Directory}});
+    Engine engine;
+    aa_api_info api{sizeof(api)};
+    check(aa_get_api_info(&api) == AA_OK && (api.features & AA_FEATURE_RENAME), "rename API feature");
+    auto browser = open(engine.handle, file);
+    check(query(engine.handle, browser, {}, "duplicate", 1, true) == 2, "rename duplicate filter");
+    auto selected = select(engine.handle, browser, {{0, 1}});
+    aa_task_id task{};
+    check(aa_browser_rename(engine.handle, browser.archive, browser.query, selected,
+                           input("文件🐈.txt"), &task, nullptr) == AA_OK, "submit rename");
+    auto renamed = wait(engine.handle, task);
+    check(renamed->state == AA_TASK_SUCCEEDED && renamed->type == AA_TASK_RENAME &&
+          (renamed->flags & AA_ARCHIVE_CAN_RENAME),
+          "rename task failed: " + (renamed->error ? text(renamed->error->message) : ""));
+    release(engine.handle, task);
+    check(aa_browser_rename(engine.handle, browser.archive, browser.query, selected,
+                           input("again"), &task, nullptr) == AA_STALE_VIEW && task == 0,
+          "rename reused stale selection");
+    browser = open(engine.handle, file);
+    check(query(engine.handle, browser, {}, "duplicate") == 1 &&
+          page(engine.handle, browser)->rows[0].entry.size == 5, "rename changed wrong duplicate");
+    check(query(engine.handle, browser, {}, "文件🐈.txt") == 1 &&
+          page(engine.handle, browser)->rows[0].entry.size == 6, "renamed duplicate missing");
+    check(query(engine.handle, browser, {}, "dir", 0) == 2, "rename directory query");
+    selected = select(engine.handle, browser, {{0, 1}});
+    check(aa_browser_rename(engine.handle, browser.archive, browser.query, selected,
+                           input("目录"), &task, nullptr) == AA_OK, "submit implicit folder rename");
+    check(wait(engine.handle, task)->state == AA_TASK_SUCCEEDED, "rename implicit folder failed");
+    release(engine.handle, task);
+    browser = open(engine.handle, file);
+    check(query(engine.handle, browser, "目录") == 1 &&
+          text(page(engine.handle, browser)->rows[0].entry.path) == "目录/child",
+          "renamed folder descendants missing");
+    check(query(engine.handle, browser, "dir2") == 1, "renamed adjacent folder prefix");
+    check(query(engine.handle, browser) >= 2, "rename multi-select query");
+    selected = select(engine.handle, browser, {{0, 2}});
+    const auto original = readFile(file);
+    check(aa_browser_rename(engine.handle, browser.archive, browser.query, selected,
+                           input("all"), &task, nullptr) == AA_ARCHIVE_ERROR && task == 0,
+          "rename accepted multiple rows");
+    check(readFile(file) == original, "multi-selection changed archive");
+    check(query(engine.handle, browser, {}, "empty") == 1, "empty folder selection");
+    selected = select(engine.handle, browser, {{0, 1}});
+    check(aa_browser_rename(engine.handle, browser.archive, browser.query, selected,
+                           input("../escape"), &task, nullptr) == AA_OK, "invalid name submission");
+    auto failed = wait(engine.handle, task);
+    check(failed->state == AA_TASK_FAILED && failed->error && failed->error->code == AA_ERROR_UNSAFE_PATH &&
+          readFile(file) == original, "unsafe rename name changed archive");
+    release(engine.handle, task);
+    browser = open(engine.handle, file);
+    check(query(engine.handle, browser, {}, "empty") == 1, "changed-source selection");
+    selected = select(engine.handle, browser, {{0, 1}});
+    createFixture(file, FixtureFormat::Zip, {{"replacement", "unrelated new contents"}});
+    const auto replacement = readFile(file);
+    check(aa_browser_rename(engine.handle, browser.archive, browser.query, selected,
+                           input("new"), &task, nullptr) == AA_OK, "changed-source rename submission");
+    failed = wait(engine.handle, task);
+    check(failed->state == AA_TASK_FAILED && failed->error && failed->error->code == AA_ERROR_IO &&
+          readFile(file) == replacement, "rename modified changed source");
+    release(engine.handle, task);
+}
 } // namespace
 int main() {
     initializeFixtureLocale();
     Tests tests;
+    tests.run("whole archive information and owned optional ABI tail", archiveInformation);
     tests.run("integrity tasks, sorted deletion, stale identities and changed source", testAndDelete);
+    tests.run("rename tasks, duplicate ordinals, implicit folders, stale and invalid selections", renameEntries);
     tests.run("local directories, roots, bounded pages, Unicode and stale identities",
               localDirectories);
     tests.run("single regular file export resolution and ambiguity", singleFileExport);

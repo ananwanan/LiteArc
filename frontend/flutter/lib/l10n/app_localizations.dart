@@ -319,7 +319,7 @@ abstract class AppLocalizations {
   /// No description provided for @operation.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} test{Testing archive} delete{Deleting entries} other{Archive task}}'**
+  /// **'{value, select, open{Opening archive} query{Loading folder} page{Loading files} folders{Loading folders} selection{Selecting files} extractAll{Extracting all} extractSelected{Extracting selection} compress{Creating archive} export{Preparing files} probe{Checking file type} directory{Loading local folder} directoryPage{Loading local files} test{Testing archive} delete{Deleting entries} rename{Renaming entry} other{Archive task}}'**
   String operation(String value);
 
   /// No description provided for @taskState.
@@ -765,6 +765,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete {count} selected items and all contents of selected folders? This rewrites the archive and cannot be undone after completion.'**
   String deleteConfirmation(int count);
+
+  /// No description provided for @renameNewName.
+  ///
+  /// In en, this message translates to:
+  /// **'New name'**
+  String get renameNewName;
+
+  /// No description provided for @renameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The archive will be rewritten. Renaming a folder also updates the paths of all items inside it.'**
+  String get renameHint;
+
+  /// No description provided for @renameInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one name without path separators, control characters, “.” or “..”.'**
+  String get renameInvalidName;
+
+  /// No description provided for @archiveInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive information'**
+  String get archiveInfoTitle;
+
+  /// No description provided for @archiveInfoPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive path'**
+  String get archiveInfoPath;
+
+  /// No description provided for @archiveInfoFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected format'**
+  String get archiveInfoFormat;
+
+  /// No description provided for @archiveInfoArchiveSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive size'**
+  String get archiveInfoArchiveSize;
+
+  /// No description provided for @archiveInfoUnpackedSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Total regular file size'**
+  String get archiveInfoUnpackedSize;
+
+  /// No description provided for @archiveInfoEntryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive entries'**
+  String get archiveInfoEntryCount;
+
+  /// No description provided for @archiveInfoFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular file entries'**
+  String get archiveInfoFileCount;
+
+  /// No description provided for @archiveInfoFolderCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders (including implicit folders)'**
+  String get archiveInfoFolderCount;
+
+  /// No description provided for @archiveInfoEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted entries'**
+  String get archiveInfoEncrypted;
+
+  /// No description provided for @archiveInfoEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive editing'**
+  String get archiveInfoEditing;
+
+  /// No description provided for @archiveInfoEditable.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported'**
+  String get archiveInfoEditable;
+
+  /// No description provided for @archiveInfoReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get archiveInfoReadOnly;
+
+  /// No description provided for @archiveInfoYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get archiveInfoYes;
+
+  /// No description provided for @archiveInfoNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get archiveInfoNo;
+
+  /// No description provided for @archiveInfoSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Information from the complete archive metadata read when opened. Duplicate entries count separately. Listing metadata does not verify file integrity.'**
+  String get archiveInfoSnapshot;
 }
 
 class _AppLocalizationsDelegate

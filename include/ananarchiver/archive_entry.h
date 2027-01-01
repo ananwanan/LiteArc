@@ -19,6 +19,7 @@ struct ArchiveEntry {
     EntryType type = EntryType::Other;
     std::optional<std::chrono::system_clock::time_point> modified;
     std::uint64_t index = 0;
+    bool encrypted = false; // Detected encryption in this entry's metadata.
 };
 
 } // namespace ananarchiver
